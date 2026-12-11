@@ -7,9 +7,12 @@
 | 2026-12-11 | Keep the React screens and replace the prototype's backend with Frappe. |
 | 2026-12-11 | Restaurants build on URY, pending the compatibility test. |
 | 2026-12-11 | The admin console is its own piece of work, covering customers, subscriptions, payments, sites and storage. |
+| 2026-12-11 | Three plans: Website, Solo and Business. Storage beyond the plan is charged to the customer. Plan prices (GHS 99, 299, 499 a month) are proposals until costed. |
+| 2026-12-11 | Add-ons are bought inside the customer portal: extra storage GHS 40 per 10 GB a month, team access GHS 150 a month, setup help GHS 300 once, training GHS 200 once. Confirmed. |
 
 ## Open
 
+- What the server costs per customer, and whether the plan prices cover it.
 - Is the first restaurant table service, or counter and takeaway?
 - One monorepo with linked apps, or one repository per app?
 - Our own control site, or Press, for managing customer sites?
