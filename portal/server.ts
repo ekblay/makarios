@@ -84,8 +84,8 @@ const session = (req:any) => {
 };
 const view = (store:any,email:string) => {
   const user=store.users[email]; const data=user.orgId?store.orgs[user.orgId]:(Object.values(store.orgs)[0]||{school:{},provisioning:{},notifications:[],team:[],support:[],integrations:[],training:[],audit:[]});
-  const admin=user.role==="ADMIN"?{schools:Object.entries(store.orgs).map(([id,value]:any)=>({id,...value.school,provisioning:value.provisioning,addOns:value.addOns||{},setup:value.setup,notes:value.notes||[],siteError:value.siteError,audit:value.audit||[],owner:value.team?.[0]?.name,users:value.team?.length||1})),canBuildSites,config:store.config,paymentEvents:store.paymentEvents,globalAudit:store.globalAudit,support:Object.entries(store.orgs).flatMap(([orgId,value]:any)=>value.support.map((ticket:any)=>({...ticket,orgId,school:value.school.name})))}:undefined;
-  const {notes:_notes,siteError:_siteError,...shared}=data;
+  const admin=user.role==="ADMIN"?{schools:Object.entries(store.orgs).map(([id,value]:any)=>({id,...value.school,provisioning:value.provisioning,addOns:value.addOns||{},setup:value.setup,notes:value.notes||[],siteError:value.siteError,siteInvite:value.siteInvite,audit:value.audit||[],owner:value.team?.[0]?.name,ownerEmail:value.team?.[0]?.email,users:value.team?.length||1})),canBuildSites,config:store.config,paymentEvents:store.paymentEvents,globalAudit:store.globalAudit,support:Object.entries(store.orgs).flatMap(([orgId,value]:any)=>value.support.map((ticket:any)=>({...ticket,orgId,school:value.school.name})))}:undefined;
+  const {notes:_notes,siteError:_siteError,siteInvite:_siteInvite,...shared}=data;
   return {...(user.role==="ADMIN"?data:shared),session:{name:user.name,email:user.email,role:user.role},catalog:store.config,admin};
 };
 const requireUser=(req:any,res:any,next:any)=>{
@@ -97,7 +97,7 @@ const requireUser=(req:any,res:any,next:any)=>{
 const validEmail=(x:any)=>typeof x==="string"&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)&&x.length<160;
 const text=(x:any,min=2,max=120)=>typeof x==="string"&&x.trim().length>=min&&x.trim().length<=max;
 
-app.get("/api/state",(req:any,res)=>{const s=read(),email=session(req);if(email&&s.users[email]){const user=s.users[email];if(user.orgId&&s.orgs[user.orgId]?.school.accountStatus==="SUSPENDED")return res.status(423).json({error:"This account is suspended. Contact Makarios support."});return res.json(view(s,email))}const {notes:_notes,siteError:_siteError,...sample}=s.orgs.crestfield||{};const demo=demoMode?sample:{school:{},provisioning:{},notifications:[],team:[],support:[],integrations:[],training:[],audit:[]};res.json({...demo,session:null,catalog:s.config,demoMode})});
+app.get("/api/state",(req:any,res)=>{const s=read(),email=session(req);if(email&&s.users[email]){const user=s.users[email];if(user.orgId&&s.orgs[user.orgId]?.school.accountStatus==="SUSPENDED")return res.status(423).json({error:"This account is suspended. Contact Makarios support."});return res.json(view(s,email))}const {notes:_notes,siteError:_siteError,siteInvite:_siteInvite,...sample}=s.orgs.crestfield||{};const demo=demoMode?sample:{school:{},provisioning:{},notifications:[],team:[],support:[],integrations:[],training:[],audit:[]};res.json({...demo,session:null,catalog:s.config,demoMode})});
 app.post("/api/login",(req,res)=>{
   const s=read(),email=String(req.body.email||"").toLowerCase(),user=s.users[email];
   const supplied=req.body.password||"";
@@ -129,18 +129,18 @@ const siteName=(store:any,orgId:string)=>{
   let name=base;for(let n=2;taken.has(name);n++)name=`${base}-${n}`;
   return name;
 };
-const finishSite=(orgId:string,url:string|undefined,failure:string)=>{
+const finishSite=(orgId:string,url:string|undefined,failure:string,invite?:string)=>{
   const s=read(),org=s.orgs[orgId];if(!org)return;
   const kept=org.provisioning.url;
   org.provisioning=url?{status:"READY",progress:100,message:"Your workspace is ready",url}:{status:"FAILED",progress:0,message:"Workspace setup needs attention",...(kept?{url:kept}:{})};
-  org.siteError=url?undefined:failure;if(url)org.school.workspace="Ready";
+  org.siteError=url?undefined:failure;if(url)org.siteInvite=invite;if(url)org.school.workspace="Ready";
   const entry={id:Date.now(),action:url?"Site set up":"Site setup failed",actor:"System",time:new Date().toISOString(),orgId,school:org.school.name};
   org.audit.unshift(entry);s.globalAudit.unshift(entry);write(s);
 };
 const buildSite=(orgId:string,email:string)=>{
   building=true;
   let output="",errors="",done=false;
-  const finish=(url?:string,failure="")=>{if(done)return;done=true;building=false;finishSite(orgId,url,failure)};
+  const finish=(url?:string,failure="",invite?:string)=>{if(done)return;done=true;building=false;finishSite(orgId,url,failure,invite)};
   const child=spawn("python3",[siteScript,email],{env:{...process.env,DB_PATH:dbPath,PYTHONUNBUFFERED:"1"},stdio:["ignore","pipe","pipe"]});
   child.stdout.on("data",data=>{output=(output+data).slice(-20000)});
   child.stderr.on("data",data=>{errors=(errors+data).slice(-20000)});
@@ -148,7 +148,7 @@ const buildSite=(orgId:string,email:string)=>{
   child.on("close",code=>{
     const url=code===0?output.match(/Ready: (http\S+)/)?.[1]:undefined;
     if(!url)console.error(`Site setup for ${orgId} failed (exit ${code})\n${output}\n${errors}`);
-    finish(url,errors.trim().split("\n").pop()?.slice(0,300)||"Site setup did not finish.");
+    finish(url,errors.trim().split("\n").pop()?.slice(0,300)||"Site setup did not finish.",output.match(/Invite: (http\S+)/)?.[1]);
   });
 };
 app.post("/api/admin/site",requireUser,(req:any,res)=>{

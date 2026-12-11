@@ -11,4 +11,5 @@ org = state["orgs"][state["users"][sys.argv[1]]["orgId"]]
 time.sleep(0.5)
 if org.get("notes"):
     sys.exit("Stopped while installing the apps.")
+print(f"Invite: http://{org['site']}.localhost:8000/update-password?key=abc")
 print(f"Ready: http://{org['site']}.localhost:8000 (log in)")

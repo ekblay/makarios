@@ -191,6 +191,10 @@ function Customer({ state, send }: { state: any; send: Send }) {
             <div><dt>Storage bought</dt><dd>{storageGb(customer, config)} GB</dd></div>
             <div><dt>Last backup</dt><dd>Not connected yet</dd></div>
           </dl>
+          {!creating && url && customer.siteInvite && (
+            <p className="ad-hint">Send {customer.owner} this link to choose a password and sign in to their site as {customer.ownerEmail}: <a href={customer.siteInvite} target="_blank" rel="noreferrer">{customer.siteInvite}</a></p>
+          )}
+          {!creating && url && !customer.siteInvite && <p className="ad-hint">{customer.owner} has signed in to the site, so there is no invite link.</p>}
           {creating && <p className="ad-hint" role="status">Creating the site. This takes a few minutes, and you can leave this page.</p>}
           {!creating && customer.siteError && <p className="ad-error" role="alert">{customer.siteError}</p>}
           {!creating && noSite && <p className="ad-hint">{noSite}</p>}

@@ -132,6 +132,8 @@ try{
   assert.equal(made.provisioning.url,"http://efua-chop-bar.localhost:8000");
   assert.equal(made.provisioning.status,"READY");
   assert.equal((await call("/api/provision/retry",{},newcomer.cookie)).status,409,"The demo retry cannot touch a real site");
+  assert.match(made.siteInvite,/update-password\?key=/,"The owner gets a link to choose a password");
+  assert.ok(!(await call("/api/state",undefined,newcomer.cookie)).data.siteInvite,"The invite link stays with staff");
   await act("add_note",seen.id,"fail the next run");
   await createSite(seen.id);
   const broken=await settled(seen.id);

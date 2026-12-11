@@ -5,6 +5,7 @@ Started by create_site.py. Safe to run again.
 
 import base64
 import json
+import secrets
 import sys
 
 import frappe
@@ -23,12 +24,28 @@ def company(business: str, owner: str, email: str) -> str:
         "language": "English", "country": "Ghana", "timezone": "Africa/Accra", "currency": "GHS",
         "company_name": business, "company_abbr": abbr, "chart_of_accounts": "Standard",
         "fy_start_date": f"{year}-01-01", "fy_end_date": f"{year}-12-31", "setup_demo": 0,
-        # a throwaway local test password, as in wizard.sh
-        "full_name": owner, "email": email, "password": "Makarios-local-1",
+        # nobody is told this one: the owner chooses their own through the invite link
+        "full_name": owner, "email": email, "password": secrets.token_urlsafe(24),
     })
     if not frappe.db.exists("Company", business):
         raise RuntimeError(f"Company setup did not finish: {result}")
     return abbr
+
+
+def owner_login(site: str, email: str) -> None:
+    """Makes sure the owner can sign in, and prints a link to choose a password if they never have."""
+    user = frappe.get_doc("User", email)
+    if not user.enabled:
+        user.enabled = 1
+        user.save()
+    if not user.last_login:
+        # a password from an earlier run of this script stops working once the invite is issued
+        from frappe.utils.password import update_password
+
+        update_password(email, secrets.token_urlsafe(24))
+        # the site address Frappe knows has no port, but the containers publish 8000
+        link = user._reset_password(send_email=False).replace(f"http://{site}/", f"http://{site}:8000/")
+        print(f"Invite: {link}")
 
 
 def photography(business: str, abbr: str, email: str) -> None:
@@ -67,6 +84,7 @@ def main(site: str, sent: dict) -> None:
         abbr = company(sent["business"], sent["owner"], sent["email"])
         setup = {"Photography": photography, "Restaurant": restaurant}[sent["template"]]
         setup(sent["business"], abbr, sent["email"])
+        owner_login(site, sent["email"])
         frappe.db.commit()
         print(f"  company: {sent['business']} ({abbr})")
     finally:
