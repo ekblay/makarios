@@ -237,7 +237,7 @@ export function Features() {
 export function Pricing({ catalog }: { catalog: any }) {
   const currency = catalog.countries[0].currency;
   const plans = [...catalog.plans].filter((p: any) => p.active).sort((a: any, b: any) => a.price - b.price);
-  const extra = catalog.storageAddOn;
+  const extra = catalog.addOns.find((a: any) => a.id === "storage");
   return (
     <Layout>
       <PageHero eyebrow="Pricing" title="Pay for what your business needs." copy={`Every plan starts with ${plans[0].trialDays} days free. No card needed.`} />

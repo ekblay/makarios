@@ -23,7 +23,7 @@ try{
   assert.equal(anonymous.data.session,null);
   assert.equal((await call("/api/provision/retry",{})).status,401,"Anonymous mutation blocked");
 
-  const owner=await call("/api/login",{email:"ama@crestfield.edu.gh",password:"demo-access"});
+  const owner=await call("/api/login",{email:"ama@amastudio.test",password:"demo-access"});
   assert.equal(owner.status,200);
   assert.equal(owner.data.session.role,"OWNER");
   assert.equal((await call("/api/admin/config",{planName:"Bad",price:1},owner.cookie)).status,403,"Owner cannot administer catalog");
@@ -46,6 +46,12 @@ try{
   assert.equal(website.data.school.monthlyPrice,99,"The chosen plan sets the price");
   assert.equal((await call("/api/onboarding",{...tier,email:`bad-${Date.now()}@sika.test`,planId:"free-forever"})).status,400,"Unknown plan rejected");
 
+  const buy=(id:string,quantity:number)=>call("/api/addons",{id,quantity},website.cookie);
+  assert.equal((await buy("storage",2)).data.addOns.storage,2,"Storage add-ons stack");
+  assert.equal((await buy("team",1)).status,400,"Add-on not offered on this plan");
+  assert.equal((await buy("storage",-1)).status,400,"Negative amount rejected");
+  assert.equal((await call("/api/team",{name:"Yaw",email:"yaw@sika.test"},website.cookie)).status,403,"One-user plan cannot invite");
+
   const admin=await call("/api/login",{email:"admin@makarios.com",password:"demo-access"});
   assert.equal(admin.data.session.role,"ADMIN");
   assert.ok(admin.data.admin.schools.some((x:any)=>x.name==="Oak Academy"));
@@ -62,10 +68,10 @@ try{
   const suspended=await call("/api/admin/action",{action:"toggle_school",id:"crestfield"},admin.cookie);
   assert.equal(suspended.data.admin.schools.find((x:any)=>x.id==="crestfield").accountStatus,"SUSPENDED");
   assert.equal((await call("/api/school",{name:"Blocked",city:"Accra"},owner.cookie)).status,423,"Active owner session is revoked immediately");
-  assert.equal((await call("/api/login",{email:"ama@crestfield.edu.gh",password:"demo-access"})).status,423,"Suspended owner cannot sign in");
+  assert.equal((await call("/api/login",{email:"ama@amastudio.test",password:"demo-access"})).status,423,"Suspended owner cannot sign in");
   const reactivated=await call("/api/admin/action",{action:"toggle_school",id:"crestfield"},admin.cookie);
   assert.equal(reactivated.data.admin.schools.find((x:any)=>x.id==="crestfield").accountStatus,"ACTIVE");
-  const restoredOwner=await call("/api/login",{email:"ama@crestfield.edu.gh",password:"demo-access"});
+  const restoredOwner=await call("/api/login",{email:"ama@amastudio.test",password:"demo-access"});
   assert.equal(restoredOwner.status,200,"Reactivation restores sign in");
   const workspace=await call("/api/admin/action",{action:"toggle_workspace",id:"crestfield"},admin.cookie);
   assert.equal(workspace.data.admin.schools.find((x:any)=>x.id==="crestfield").workspaceStatus,"SUSPENDED");

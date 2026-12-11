@@ -20,22 +20,29 @@ const planCatalogue=[
   {id:"solo",name:"Solo",price:299,trialDays:14,active:true,storageGb:10,summary:"For running the business yourself.",includes:["Your photography or restaurant template","A business website","Quotes, invoices and payments","One user"]},
   {id:"website",name:"Website",price:99,trialDays:14,active:true,storageGb:2,summary:"For getting found online.",includes:["A business website","An enquiry form","Looks right on phones","One user"]}
 ];
-const schoolData = (name="Crestfield Academy",owner="Ama Mensah",plan={id:"school",name:"Makarios School",price:499,trialDays:30},sample=true) => ({
-  school:{name,country:"Ghana",countryCode:"GH",currency:"GHS",city:"Accra",students:sample?426:0,type:"Private School",plan:plan.name,planId:plan.id,monthlyPrice:plan.price,trialEnds:new Date(Date.now()+plan.trialDays*86400000).toISOString().slice(0,10),domain:"Not connected",workspace:"Preparing",workspaceStatus:"ACTIVE",accountStatus:"ACTIVE",subscriptionStatus:"TRIAL",dataMode:sample?"SAMPLE":"LIVE",metrics:sample?{feesCollected:82,feesAmount:24850,applications:34,parentRequests:5}:{feesCollected:0,feesAmount:0,applications:0,parentRequests:0}},
-  provisioning:{status:"IN_PROGRESS",progress:38,message:"Creating your secure school workspace"},
-  notifications:[{id:1,title:"Welcome to Makarios",body:"Your 30-day trial is ready.",time:"Today"}],
-  team:[{id:1,name:owner,email:"ama@crestfield.edu.gh",role:"School Owner",status:"Active"}],
-  support:[],integrations:[{id:"momo",name:"Mobile Money",status:"Available",provider:"Development"},{id:"whatsapp",name:"WhatsApp",status:"Not connected",provider:"Development"},{id:"email",name:"School email",status:"Not connected",provider:"Development"}],training:[{id:"welcome",title:"Welcome to Makarios",completed:false},{id:"admissions",title:"Setting up admissions",completed:false},{id:"fees",title:"Managing school fees",completed:false},{id:"team",title:"Inviting your team",completed:false}],
-  audit:[{id:1,action:"School workspace created",actor:"System",time:"Today, 08:30"}]
+// Proposed prices in GHS. Offered inside the customer portal, only to the plans listed.
+const addOnCatalogue=[
+  {id:"storage",name:"Extra storage",description:"10 GB more for photos and records.",price:40,billing:"month",gb:10,max:20,plans:["website","solo","business"]},
+  {id:"team",name:"Team access",description:"Invite people to sign in and do their own work.",price:150,billing:"month",max:1,plans:["solo"]},
+  {id:"setup",name:"Setup help",description:"We set up your workspace with you.",price:300,billing:"once",max:1,plans:["website","solo"]},
+  {id:"training",name:"Training session",description:"A guided session on using Makarios.",price:200,billing:"once",max:1,plans:["website","solo"]}
+];
+const schoolData = (name="Ama Studio",owner="Ama Mensah",plan=planCatalogue[1],sample=true) => ({
+  school:{name,country:"Ghana",countryCode:"GH",currency:"GHS",city:"Accra",students:sample?426:0,type:"Photography",plan:plan.name,planId:plan.id,monthlyPrice:plan.price,trialEnds:new Date(Date.now()+plan.trialDays*86400000).toISOString().slice(0,10),domain:"Not connected",workspace:"Preparing",workspaceStatus:"ACTIVE",accountStatus:"ACTIVE",subscriptionStatus:"TRIAL",dataMode:sample?"SAMPLE":"LIVE",metrics:sample?{feesCollected:82,feesAmount:24850,applications:34,parentRequests:5}:{feesCollected:0,feesAmount:0,applications:0,parentRequests:0}},
+  provisioning:{status:"IN_PROGRESS",progress:38,message:"Creating your workspace"},
+  notifications:[{id:1,title:"Welcome to Makarios",body:"Your free trial is ready.",time:"Today"}],
+  team:[{id:1,name:owner,email:"ama@amastudio.test",role:"Owner",status:"Active"}],
+  support:[],integrations:[{id:"momo",name:"Mobile Money",status:"Available",provider:"Development"},{id:"whatsapp",name:"WhatsApp",status:"Not connected",provider:"Development"},{id:"email",name:"Business email",status:"Not connected",provider:"Development"}],training:[{id:"welcome",title:"Welcome to Makarios",completed:false},{id:"enquiries",title:"Handling enquiries",completed:false},{id:"payments",title:"Taking payments",completed:false},{id:"team",title:"Inviting your team",completed:false}],
+  audit:[{id:1,action:"Workspace created",actor:"System",time:"Today, 08:30"}]
 });
 const demoUsers:any={
-    "ama@crestfield.edu.gh":{name:"Ama Mensah",email:"ama@crestfield.edu.gh",role:"OWNER",passwordHash:hash("demo-access","ama@crestfield.edu.gh"),orgId:"crestfield"},
+    "ama@amastudio.test":{name:"Ama Mensah",email:"ama@amastudio.test",role:"OWNER",passwordHash:hash("demo-access","ama@amastudio.test"),orgId:"crestfield"},
     "admin@makarios.com":{name:"Kojo Owusu",email:"admin@makarios.com",role:"ADMIN",passwordHash:hash("demo-access","admin@makarios.com")}
   };
 const initial:any = {
   users:demoMode?demoUsers:{},
-  orgs:demoMode?{crestfield:schoolData(),rising:{...schoolData("Rising Star Academy","Nana Asare"),school:{...schoolData("Rising Star Academy","Nana Asare").school,city:"Kumasi",students:312},provisioning:{status:"FAILED",progress:62,message:"Workspace setup needs attention",error:"External development provider timed out during site configuration"}}}:{},
-  config:{countries:[{code:"GH",name:"Ghana",currency:"GHS",gateway:"DEVELOPMENT",active:true}],plans:planCatalogue,storageAddOn:{gb:10,price:40},blueprints:[{id:"school-gh",name:"Ghana School",vertical:"School",version:1,status:"PUBLISHED"}],features:{payments:"development",provisioning:"development",domains:"development",notifications:"development"}},
+  orgs:demoMode?{crestfield:schoolData(),rising:{...schoolData("Kofi Kitchen","Kofi Asare"),school:{...schoolData("Kofi Kitchen","Kofi Asare").school,city:"Kumasi",students:312,type:"Restaurant"},provisioning:{status:"FAILED",progress:62,message:"Workspace setup needs attention",error:"External development provider timed out during site configuration"}}}:{},
+  config:{countries:[{code:"GH",name:"Ghana",currency:"GHS",gateway:"DEVELOPMENT",active:true}],plans:planCatalogue,addOns:addOnCatalogue,blueprints:[{id:"school-gh",name:"Ghana School",vertical:"School",version:1,status:"PUBLISHED"}],features:{payments:"development",provisioning:"development",domains:"development",notifications:"development"}},
   paymentEvents:[{id:1,school:"Crestfield Academy",amount:499,status:"PENDING",provider:"Development",time:"Today"}],
   globalAudit:[{id:1,action:"Demo environment created",actor:"System",time:"Today, 08:30"}]
 };
@@ -48,7 +55,7 @@ const read = () => JSON.parse((db.prepare("SELECT data FROM app_state WHERE id=1
 const write = (s:any) => db.prepare("UPDATE app_state SET data=? WHERE id=1").run(JSON.stringify(s));
 const migrated=read();
 migrated.config??=initial.config;
-if(!migrated.config.storageAddOn){migrated.config.plans=initial.config.plans;migrated.config.storageAddOn=initial.config.storageAddOn}
+if(!migrated.config.addOns){migrated.config.plans=initial.config.plans;migrated.config.addOns=initial.config.addOns}
 migrated.paymentEvents??=initial.paymentEvents;
 migrated.globalAudit??=initial.globalAudit;
 if(demoMode&&initial.orgs.rising&&!migrated.orgs.rising)migrated.orgs.rising=initial.orgs.rising;
@@ -77,18 +84,18 @@ const view = (store:any,email:string) => {
 const requireUser=(req:any,res:any,next:any)=>{
   const email=session(req);if(!email)return res.status(401).json({error:"Please sign in"});
   const s=read(),user=s.users[email];if(!user)return res.status(401).json({error:"Session expired"});
-  if(user.orgId&&s.orgs[user.orgId]?.school.accountStatus==="SUSPENDED")return res.status(423).json({error:"This school account is suspended. Contact Makarios support."});
+  if(user.orgId&&s.orgs[user.orgId]?.school.accountStatus==="SUSPENDED")return res.status(423).json({error:"This account is suspended. Contact Makarios support."});
   req.email=email;next();
 };
 const validEmail=(x:any)=>typeof x==="string"&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)&&x.length<160;
 const text=(x:any,min=2,max=120)=>typeof x==="string"&&x.trim().length>=min&&x.trim().length<=max;
 
-app.get("/api/state",(req:any,res)=>{const s=read(),email=session(req);if(email&&s.users[email]){const user=s.users[email];if(user.orgId&&s.orgs[user.orgId]?.school.accountStatus==="SUSPENDED")return res.status(423).json({error:"This school account is suspended. Contact Makarios support."});return res.json(view(s,email))}const demo=demoMode?s.orgs.crestfield:{school:{},provisioning:{},notifications:[],team:[],support:[],integrations:[],training:[],audit:[]};res.json({...demo,session:null,catalog:s.config,demoMode})});
+app.get("/api/state",(req:any,res)=>{const s=read(),email=session(req);if(email&&s.users[email]){const user=s.users[email];if(user.orgId&&s.orgs[user.orgId]?.school.accountStatus==="SUSPENDED")return res.status(423).json({error:"This account is suspended. Contact Makarios support."});return res.json(view(s,email))}const demo=demoMode?s.orgs.crestfield:{school:{},provisioning:{},notifications:[],team:[],support:[],integrations:[],training:[],audit:[]};res.json({...demo,session:null,catalog:s.config,demoMode})});
 app.post("/api/login",(req,res)=>{
   const s=read(),email=String(req.body.email||"").toLowerCase(),user=s.users[email];
   const supplied=req.body.password||"";
   if(!user||!text(supplied,8,100)||user.passwordHash!==hash(supplied,email))return res.status(401).json({error:"Email or password is incorrect"});
-  if(user.orgId&&s.orgs[user.orgId]?.school.accountStatus==="SUSPENDED")return res.status(423).json({error:"This school account is suspended. Contact Makarios support."});
+  if(user.orgId&&s.orgs[user.orgId]?.school.accountStatus==="SUSPENDED")return res.status(423).json({error:"This account is suspended. Contact Makarios support."});
   res.setHeader("Set-Cookie",`mk_session=${sign(email)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400${process.env.NODE_ENV==="production"?"; Secure":""}`);
   const data=user.orgId?s.orgs[user.orgId]:null,event={id:Date.now(),action:"Signed in",actor:user.name,time:"Just now"};if(data)data.audit.unshift(event);else s.globalAudit.unshift(event);write(s);res.json(view(s,email));
 });
@@ -105,9 +112,9 @@ app.post("/api/onboarding",(req,res)=>{
 });
 app.post("/api/provision/retry",requireUser,async(req:any,res)=>{
   const s=read(),user=s.users[req.email];if(!["OWNER","ADMIN"].includes(user.role))return res.status(403).json({error:"Not permitted"});
-  const orgId=user.role==="ADMIN"&&req.body.orgId?s.orgs[req.body.orgId]?req.body.orgId:null:user.orgId;if(!orgId)return res.status(404).json({error:"School not found"});
-  if(user.role==="OWNER"&&s.orgs[orgId].school.workspaceStatus==="SUSPENDED")return res.status(423).json({error:"This school workspace is suspended. Contact Makarios support."});
-  const data=s.orgs[orgId],job=await developmentServices.provisioning.provision({organizationId:orgId,blueprintId:"school-gh"}),result=await developmentServices.provisioning.getStatus(job.jobId);data.provisioning={status:result.status.toUpperCase(),progress:100,message:"Your school workspace is ready",jobId:job.jobId,provider:developmentServices.provisioning.mode};data.school.workspace="Ready";const event={id:Date.now(),action:"Development workspace setup completed",actor:user.name,time:"Just now"};data.audit.unshift(event);s.globalAudit.unshift({...event,school:data.school.name});write(s);res.json(view(s,req.email));
+  const orgId=user.role==="ADMIN"&&req.body.orgId?s.orgs[req.body.orgId]?req.body.orgId:null:user.orgId;if(!orgId)return res.status(404).json({error:"Business not found"});
+  if(user.role==="OWNER"&&s.orgs[orgId].school.workspaceStatus==="SUSPENDED")return res.status(423).json({error:"This workspace is suspended. Contact Makarios support."});
+  const data=s.orgs[orgId],job=await developmentServices.provisioning.provision({organizationId:orgId,blueprintId:"school-gh"}),result=await developmentServices.provisioning.getStatus(job.jobId);data.provisioning={status:result.status.toUpperCase(),progress:100,message:"Your workspace is ready",jobId:job.jobId,provider:developmentServices.provisioning.mode};data.school.workspace="Ready";const event={id:Date.now(),action:"Development workspace setup completed",actor:user.name,time:"Just now"};data.audit.unshift(event);s.globalAudit.unshift({...event,school:data.school.name});write(s);res.json(view(s,req.email));
 });
 app.post("/api/admin/config",requireUser,(req:any,res)=>{
   const s=read(),user=s.users[req.email];if(user.role!=="ADMIN")return res.status(403).json({error:"Administrator access required"});
@@ -119,40 +126,50 @@ app.post("/api/admin/action",requireUser,(req:any,res)=>{
   const {action,id}=req.body;
   if(action==="toggle_country"){const item=s.config.countries.find((x:any)=>x.code===id);if(!item)return res.status(404).json({error:"Country not found"});item.active=!item.active}
   else if(action==="publish_blueprint"){const item=s.config.blueprints.find((x:any)=>x.id===id);if(!item)return res.status(404).json({error:"Blueprint not found"});item.version+=1;item.status="PUBLISHED"}
-  else if(action==="activate_subscription"){const org=s.orgs[id];if(!org)return res.status(404).json({error:"School not found"});org.school.subscriptionStatus="ACTIVE"}
-  else if(action==="toggle_school"){const org=s.orgs[id];if(!org)return res.status(404).json({error:"School not found"});org.school.accountStatus=org.school.accountStatus==="SUSPENDED"?"ACTIVE":"SUSPENDED"}
-  else if(action==="toggle_workspace"){const org=s.orgs[id];if(!org)return res.status(404).json({error:"School not found"});org.school.workspaceStatus=org.school.workspaceStatus==="SUSPENDED"?"ACTIVE":"SUSPENDED"}
+  else if(action==="activate_subscription"){const org=s.orgs[id];if(!org)return res.status(404).json({error:"Business not found"});org.school.subscriptionStatus="ACTIVE"}
+  else if(action==="toggle_school"){const org=s.orgs[id];if(!org)return res.status(404).json({error:"Business not found"});org.school.accountStatus=org.school.accountStatus==="SUSPENDED"?"ACTIVE":"SUSPENDED"}
+  else if(action==="toggle_workspace"){const org=s.orgs[id];if(!org)return res.status(404).json({error:"Business not found"});org.school.workspaceStatus=org.school.workspaceStatus==="SUSPENDED"?"ACTIVE":"SUSPENDED"}
   else if(action==="close_support"){let found=false;for(const org of Object.values(s.orgs) as any[]){const ticket=org.support.find((x:any)=>x.id===id);if(ticket){ticket.status="Closed";found=true}}if(!found)return res.status(404).json({error:"Ticket not found"})}
   else if(action==="confirm_payment"){const event=s.paymentEvents.find((x:any)=>x.id===id);if(!event)return res.status(404).json({error:"Payment event not found"});event.status="CONFIRMED"}
   else return res.status(400).json({error:"Unknown action"});
   s.globalAudit.unshift({id:Date.now(),action:`Admin action: ${action}`,actor:user.name,time:"Just now"});write(s);res.json(view(s,req.email));
 });
 app.post("/api/team",requireUser,(req:any,res)=>{
-  const s=read(),user=s.users[req.email];if(user.role!=="OWNER"||!user.orgId)return res.status(403).json({error:"Only school owners can invite teammates"});
+  const s=read(),user=s.users[req.email];if(user.role!=="OWNER"||!user.orgId)return res.status(403).json({error:"Only the business owner can invite teammates"});
   if(!validEmail(req.body.email)||!text(req.body.name))return res.status(400).json({error:"Enter a valid teammate name and email"});
+  const planId=s.orgs[user.orgId].school.planId;
+  if(["solo","website"].includes(planId)&&!s.orgs[user.orgId].addOns?.team)return res.status(403).json({error:"Your plan is for one user. Add team access to invite people."});
   s.orgs[user.orgId].team.push({id:Date.now(),name:req.body.name.trim(),email:req.body.email.toLowerCase(),role:"Administrator",status:"Invited"});write(s);res.json(view(s,req.email));
+});
+app.post("/api/addons",requireUser,(req:any,res)=>{
+  const s=read(),user=s.users[req.email];if(user.role!=="OWNER"||!user.orgId)return res.status(403).json({error:"Business owner access required"});
+  const org=s.orgs[user.orgId],{id,quantity}=req.body,addOn=s.config.addOns.find((a:any)=>a.id===id);
+  if(!addOn||!Number.isInteger(quantity)||quantity<0||quantity>addOn.max)return res.status(400).json({error:"Choose a valid add-on and amount"});
+  if(quantity>0&&!addOn.plans.includes(org.school.planId))return res.status(400).json({error:"That add-on is not available on your plan"});
+  org.addOns={...org.addOns,[id]:quantity};
+  org.audit.unshift({id:Date.now(),action:`Add-on ${addOn.name} set to ${quantity}`,actor:user.name,time:"Just now"});write(s);res.json(view(s,req.email));
 });
 app.post("/api/support",requireUser,(req:any,res)=>{
   const s=read(),user=s.users[req.email];if(!user.orgId||!text(req.body.subject,5,200))return res.status(400).json({error:"Describe what you need help with"});
   s.orgs[user.orgId].support.unshift({id:Date.now(),subject:req.body.subject.trim(),category:"General support",status:"Open",time:"Just now"});write(s);res.json(view(s,req.email));
 });
 app.post("/api/school",requireUser,(req:any,res)=>{
-  const s=read(),user=s.users[req.email];if(user.role!=="OWNER"||!user.orgId)return res.status(403).json({error:"School owner access required"});
-  if(!text(req.body.name)||!text(req.body.city))return res.status(400).json({error:"Enter a valid school name and location"});
+  const s=read(),user=s.users[req.email];if(user.role!=="OWNER"||!user.orgId)return res.status(403).json({error:"Business owner access required"});
+  if(!text(req.body.name)||!text(req.body.city))return res.status(400).json({error:"Enter a valid business name and location"});
   Object.assign(s.orgs[user.orgId].school,{name:req.body.name.trim(),city:req.body.city.trim(),type:req.body.type||s.orgs[user.orgId].school.type});write(s);res.json(view(s,req.email));
 });
 app.post("/api/domain",requireUser,async(req:any,res)=>{
-  const s=read(),user=s.users[req.email];if(user.role!=="OWNER"||!user.orgId)return res.status(403).json({error:"School owner access required"});
+  const s=read(),user=s.users[req.email];if(user.role!=="OWNER"||!user.orgId)return res.status(403).json({error:"Business owner access required"});
   const domain=String(req.body.domain||"").toLowerCase(),verification=await developmentServices.domain.verify(domain);if(!verification.verified)return res.status(400).json({error:"Enter a valid domain"});
   s.orgs[user.orgId].school.domain=domain;s.orgs[user.orgId].audit.unshift({id:Date.now(),action:`Domain ${domain} submitted for verification`,actor:user.name,time:"Just now"});write(s);res.json(view(s,req.email));
 });
 app.post("/api/subscription",requireUser,(req:any,res)=>{
-  const s=read(),user=s.users[req.email];if(user.role!=="OWNER"||!user.orgId)return res.status(403).json({error:"School owner access required"});
+  const s=read(),user=s.users[req.email];if(user.role!=="OWNER"||!user.orgId)return res.status(403).json({error:"Business owner access required"});
   if(!["ACTIVE","CANCEL_AT_PERIOD_END"].includes(req.body.status))return res.status(400).json({error:"Invalid subscription status"});
   s.orgs[user.orgId].school.subscriptionStatus=req.body.status;s.orgs[user.orgId].audit.unshift({id:Date.now(),action:req.body.status==="ACTIVE"?"Subscription resumed":"Subscription scheduled to end",actor:user.name,time:"Just now"});write(s);res.json(view(s,req.email));
 });
 app.post("/api/training",requireUser,(req:any,res)=>{
-  const s=read(),user=s.users[req.email];if(!user.orgId)return res.status(403).json({error:"School access required"});const item=s.orgs[user.orgId].training.find((x:any)=>x.id===req.body.id);if(!item)return res.status(404).json({error:"Training guide not found"});item.completed=true;write(s);res.json(view(s,req.email));
+  const s=read(),user=s.users[req.email];if(!user.orgId)return res.status(403).json({error:"Business access required"});const item=s.orgs[user.orgId].training.find((x:any)=>x.id===req.body.id);if(!item)return res.status(404).json({error:"Training guide not found"});item.completed=true;write(s);res.json(view(s,req.email));
 });
 
 app.use((err:any,_req:any,res:any,_next:any)=>{console.error(err);res.status(500).json({error:"Something went wrong. Please try again."})});

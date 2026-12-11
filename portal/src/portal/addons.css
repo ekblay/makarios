@@ -1,0 +1,19 @@
+.addon-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:22px}
+.addon-summary>div{background:#fff;border:1px solid #e5e2d9;border-radius:12px;padding:18px 20px}
+.addon-summary small{display:block;color:#68706c;margin-bottom:6px}
+.addon-summary b{font-size:22px;color:#102d27}
+.addon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.addon-grid article{display:flex;flex-direction:column;background:#fff;border:1px solid #e5e2d9;border-radius:14px;padding:22px}
+.addon-grid article.on{border:2px solid #183f35;padding:21px}
+.addon-grid h2{font-size:17px;margin:0 0 6px}
+.addon-grid p{flex:1;margin:0 0 18px;color:#68706c;font-size:14px;line-height:1.5}
+.addon-grid strong{font-size:22px;color:#102d27;margin-bottom:16px}
+.addon-grid strong small{font-size:12px;font-weight:400;color:#68706c}
+.addon-toggle{display:flex;justify-content:center;align-items:center;gap:8px;min-height:42px;border-radius:8px;border:1px solid #183f35;background:#183f35;color:#fff;font-weight:600;cursor:pointer}
+.addon-toggle.added{background:#fff;color:#183f35}
+.addon-grid button:disabled{opacity:.5;cursor:default}
+.addon-grid svg{width:16px;height:16px}
+.stepper{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:42px;font-size:14px;font-weight:600}
+.stepper button{display:grid;place-items:center;width:42px;height:42px;border-radius:8px;border:1px solid #d9d5ca;background:#fff;cursor:pointer}
+.addon-note{margin-top:18px;font-size:13px;color:#68706c}
+@media(max-width:640px){.addon-summary{grid-template-columns:1fr}}
