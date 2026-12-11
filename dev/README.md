@@ -63,6 +63,33 @@ In the portal, **Create site** on a customer's page in the admin console runs th
 
 Restaurant dishes are sold without counting stock, and the till takes payment without printing a bill first.
 
+## Pointing a customer's own domain
+
+For now customers buy and own their domain at any registrar, and we do the pointing by hand. Nothing here is automated.
+
+1. Ask the customer for the exact domain they want (for example `sunrisestay.com`) and whether they want `www` as well.
+2. The customer, at their registrar's DNS page, adds an **A record** for the domain (and one for `www`) pointing at our server's public IP. Do not let them add an AAAA record unless the server has IPv6.
+3. Check it has spread before going on. It can take minutes to a day:
+   ```bash
+   dig +short sunrisestay.com
+   ```
+   The answer must be our server's IP.
+4. On the server, in the bench folder, attach the domain to the customer's site:
+   ```bash
+   bench setup add-domain sunrisestay.com --site sunrise-guest-house.example.com
+   bench setup nginx --yes && sudo systemctl reload nginx
+   ```
+5. Issue the HTTPS certificate once step 3 passes. Let's Encrypt cannot check a domain that does not yet point here:
+   ```bash
+   sudo bench setup lets-encrypt sunrise-guest-house.example.com --custom-domain sunrisestay.com
+   ```
+6. Open `https://sunrisestay.com` and the booking page `/kamra/book` and check both load without a certificate warning.
+7. Certificates renew on their own through a cron job that `lets-encrypt` sets up. Check it exists with `sudo crontab -l`.
+
+If the customer's registrar offers it, they can instead use a **CNAME** from `www` to our site's name. The bare domain still needs the A record.
+
+Email on the domain (for example `hello@sunrisestay.com`) is a separate service and is not covered here.
+
 ## Stop, start, remove
 
 ```bash
