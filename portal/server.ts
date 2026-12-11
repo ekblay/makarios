@@ -14,6 +14,12 @@ app.use(express.json({ limit: "50kb" }));
 db.exec(`CREATE TABLE IF NOT EXISTS app_state (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL);`);
 
 const hash = (password:string,email:string) => scryptSync(password,email.toLowerCase(),32).toString("hex");
+// Proposed prices in GHS a month. Business stays first: it is the default for sign-up and the plan the admin screen edits.
+const planCatalogue=[
+  {id:"business",name:"Business",price:499,trialDays:14,active:true,storageGb:25,summary:"For a business with staff.",includes:["Everything in Solo","Access for your team","Setup help","Training"]},
+  {id:"solo",name:"Solo",price:299,trialDays:14,active:true,storageGb:10,summary:"For running the business yourself.",includes:["Your photography or restaurant template","A business website","Quotes, invoices and payments","One user"]},
+  {id:"website",name:"Website",price:99,trialDays:14,active:true,storageGb:2,summary:"For getting found online.",includes:["A business website","An enquiry form","Looks right on phones","One user"]}
+];
 const schoolData = (name="Crestfield Academy",owner="Ama Mensah",plan={id:"school",name:"Makarios School",price:499,trialDays:30},sample=true) => ({
   school:{name,country:"Ghana",countryCode:"GH",currency:"GHS",city:"Accra",students:sample?426:0,type:"Private School",plan:plan.name,planId:plan.id,monthlyPrice:plan.price,trialEnds:new Date(Date.now()+plan.trialDays*86400000).toISOString().slice(0,10),domain:"Not connected",workspace:"Preparing",workspaceStatus:"ACTIVE",accountStatus:"ACTIVE",subscriptionStatus:"TRIAL",dataMode:sample?"SAMPLE":"LIVE",metrics:sample?{feesCollected:82,feesAmount:24850,applications:34,parentRequests:5}:{feesCollected:0,feesAmount:0,applications:0,parentRequests:0}},
   provisioning:{status:"IN_PROGRESS",progress:38,message:"Creating your secure school workspace"},
@@ -29,7 +35,7 @@ const demoUsers:any={
 const initial:any = {
   users:demoMode?demoUsers:{},
   orgs:demoMode?{crestfield:schoolData(),rising:{...schoolData("Rising Star Academy","Nana Asare"),school:{...schoolData("Rising Star Academy","Nana Asare").school,city:"Kumasi",students:312},provisioning:{status:"FAILED",progress:62,message:"Workspace setup needs attention",error:"External development provider timed out during site configuration"}}}:{},
-  config:{countries:[{code:"GH",name:"Ghana",currency:"GHS",gateway:"DEVELOPMENT",active:true}],plans:[{id:"business",name:"Makarios Business",price:499,trialDays:14,active:true}],blueprints:[{id:"school-gh",name:"Ghana School",vertical:"School",version:1,status:"PUBLISHED"}],features:{payments:"development",provisioning:"development",domains:"development",notifications:"development"}},
+  config:{countries:[{code:"GH",name:"Ghana",currency:"GHS",gateway:"DEVELOPMENT",active:true}],plans:planCatalogue,storageAddOn:{gb:10,price:40},blueprints:[{id:"school-gh",name:"Ghana School",vertical:"School",version:1,status:"PUBLISHED"}],features:{payments:"development",provisioning:"development",domains:"development",notifications:"development"}},
   paymentEvents:[{id:1,school:"Crestfield Academy",amount:499,status:"PENDING",provider:"Development",time:"Today"}],
   globalAudit:[{id:1,action:"Demo environment created",actor:"System",time:"Today, 08:30"}]
 };
@@ -42,6 +48,7 @@ const read = () => JSON.parse((db.prepare("SELECT data FROM app_state WHERE id=1
 const write = (s:any) => db.prepare("UPDATE app_state SET data=? WHERE id=1").run(JSON.stringify(s));
 const migrated=read();
 migrated.config??=initial.config;
+if(!migrated.config.storageAddOn){migrated.config.plans=initial.config.plans;migrated.config.storageAddOn=initial.config.storageAddOn}
 migrated.paymentEvents??=initial.paymentEvents;
 migrated.globalAudit??=initial.globalAudit;
 if(demoMode&&initial.orgs.rising&&!migrated.orgs.rising)migrated.orgs.rising=initial.orgs.rising;
@@ -87,10 +94,12 @@ app.post("/api/login",(req,res)=>{
 });
 app.post("/api/logout",(_req,res)=>{res.setHeader("Set-Cookie","mk_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0");res.json({ok:true})});
 app.post("/api/onboarding",(req,res)=>{
-  const {owner,email,school,city,students,type,password}=req.body,mail=String(email||"").toLowerCase();
+  const {owner,email,school,city,students,type,password,planId}=req.body,mail=String(email||"").toLowerCase();
   if(!text(owner)||!validEmail(mail)||!text(school)||!text(city)||!text(type)||!Number.isInteger(Number(students))||Number(students)<1||Number(students)>100000||!text(password,8,100))return res.status(400).json({error:"Please complete every field with valid information"});
   const s=read();if(s.users[mail])return res.status(409).json({error:"An account with this email already exists"});
-  const plan=s.config.plans.find((p:any)=>p.active)||s.config.plans[0],orgId=`org_${Date.now()}`,data=schoolData(school.trim(),owner.trim(),plan,false);data.school.city=city.trim();data.school.students=Number(students);data.school.type=type;data.team[0].email=mail;
+  const chosen=s.config.plans.find((p:any)=>p.active&&p.id===planId);
+  if(planId&&!chosen)return res.status(400).json({error:"Choose an available plan"});
+  const plan=chosen||s.config.plans.find((p:any)=>p.active)||s.config.plans[0],orgId=`org_${Date.now()}`,data=schoolData(school.trim(),owner.trim(),plan,false);data.school.city=city.trim();data.school.students=Number(students);data.school.type=type;data.team[0].email=mail;
   s.users[mail]={name:owner.trim(),email:mail,role:"OWNER",passwordHash:hash(password,mail),orgId};s.orgs[orgId]=data;write(s);
   res.setHeader("Set-Cookie",`mk_session=${sign(mail)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400${process.env.NODE_ENV==="production"?"; Secure":""}`);res.status(201).json(view(s,mail));
 });

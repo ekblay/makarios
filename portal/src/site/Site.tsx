@@ -235,23 +235,31 @@ export function Features() {
 }
 
 export function Pricing({ catalog }: { catalog: any }) {
-  const plan = catalog.plans[0];
   const currency = catalog.countries[0].currency;
+  const plans = [...catalog.plans].filter((p: any) => p.active).sort((a: any, b: any) => a.price - b.price);
+  const extra = catalog.storageAddOn;
   return (
     <Layout>
-      <PageHero eyebrow="Pricing" title="One plan to start." copy={`Try it free for ${plan.trialDays} days. No card needed.`} />
+      <PageHero eyebrow="Pricing" title="Pay for what your business needs." copy={`Every plan starts with ${plans[0].trialDays} days free. No card needed.`} />
       <section className="mk-section">
         <div className="mk-wrap">
-          <article className="mk-plan">
-            <div>
-              <span className="mk-eyebrow">{plan.name}</span>
-              <p className="mk-price">{currency} {plan.price}<small> a month</small></p>
-              <Link className="mk-btn" to="/signup">Start free <ArrowRight /></Link>
-            </div>
-            <ul className="mk-checks">
-              {["Your chosen template", "A business website", "Quotes, invoices and payments", "Access for your team", "Setup help and training"].map(item => <li key={item}><Check />{item}</li>)}
-            </ul>
-          </article>
+          <div className="mk-plans">
+            {plans.map((plan: any) => (
+              <article key={plan.id} className={`mk-plan${plan.id === "business" ? " featured" : ""}`}>
+                <span className="mk-eyebrow">{plan.name}</span>
+                <p className="mk-price">{currency} {plan.price}<small> a month</small></p>
+                <p>{plan.summary}</p>
+                <ul className="mk-checks">
+                  {[...plan.includes, `${plan.storageGb} GB of storage`].map(item => <li key={item}><Check />{item}</li>)}
+                </ul>
+                <Link className={`mk-btn${plan.id === "business" ? "" : " ghost"}`} to={`/signup?plan=${plan.id}`}>Choose {plan.name} <ArrowRight /></Link>
+              </article>
+            ))}
+          </div>
+          <div className="mk-storage">
+            <div><h3>Need more storage?</h3><p>Photos and records take space. Add more on any plan, only when you need it.</p></div>
+            <p className="mk-price">{currency} {extra.price}<small> a month for each extra {extra.gb} GB</small></p>
+          </div>
         </div>
       </section>
     </Layout>

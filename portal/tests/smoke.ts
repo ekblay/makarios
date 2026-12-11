@@ -41,6 +41,11 @@ try{
   const ready=await call("/api/provision/retry",{},signup.cookie);
   assert.equal(ready.data.provisioning.status,"READY");
 
+  const tier={owner:"Ama Sika",password:"secure-pass",school:"Sika Studio",city:"Accra",students:10,type:"Photography"};
+  const website=await call("/api/onboarding",{...tier,email:`web-${Date.now()}@sika.test`,planId:"website"});
+  assert.equal(website.data.school.monthlyPrice,99,"The chosen plan sets the price");
+  assert.equal((await call("/api/onboarding",{...tier,email:`bad-${Date.now()}@sika.test`,planId:"free-forever"})).status,400,"Unknown plan rejected");
+
   const admin=await call("/api/login",{email:"admin@makarios.com",password:"demo-access"});
   assert.equal(admin.data.session.role,"ADMIN");
   assert.ok(admin.data.admin.schools.some((x:any)=>x.name==="Oak Academy"));
