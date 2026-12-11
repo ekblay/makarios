@@ -81,6 +81,31 @@ try{
   assert.equal((await call("/api/admin/action",{action:"toggle_school",id:"crestfield"},restoredOwner.cookie)).status,403);
   const configuredSignup=await call("/api/onboarding",{owner:"Yaw Nkrumah",email:`yaw-${Date.now()}@hill.edu.gh`,password:"secure-pass",school:"Hill School",city:"Tema",students:80,type:"Private School"});
   assert.equal(configuredSignup.data.school.monthlyPrice,549,"New onboarding uses persisted plan configuration");
+  const act=(action:string,id:any,value?:any)=>call("/api/admin/action",{action,id,value},admin.cookie);
+  const found=(data:any,id:string)=>data.admin.schools.find((x:any)=>x.id===id);
+  const sika=(await call("/api/state",undefined,admin.cookie)).data.admin.schools.find((x:any)=>x.name==="Sika Studio"&&x.planId==="website");
+  await call("/api/addons",{id:"setup",quantity:1},website.cookie);
+  await call("/api/addons",{id:"storage",quantity:2},website.cookie);
+
+  const moved=found((await act("change_plan",sika.id,"solo")).data,sika.id);
+  assert.equal(moved.monthlyPrice,299,"A plan change sets the new price");
+  assert.equal(moved.addOns.storage,2,"Storage carries over");
+  assert.equal(moved.addOns.setup,1,"An open request survives a plan change");
+  assert.equal((await act("change_plan",sika.id,"nope")).status,400);
+  assert.ok(found((await act("extend_trial",sika.id,14)).data,sika.id).trialEnds>moved.trialEnds,"Trial moves later");
+  assert.equal((await act("extend_trial",sika.id,999)).status,400);
+  assert.equal(found((await act("add_note",sika.id,"Called about photos")).data,sika.id).notes[0].text,"Called about photos");
+  assert.equal(found((await act("complete_request",sika.id,"setup")).data,sika.id).addOns.setup,0);
+  assert.equal((await act("complete_request",sika.id,"setup")).status,400,"A request completes once");
+  assert.equal((await call("/api/admin/action",{action:"change_plan",id:sika.id,value:"business"},website.cookie)).status,403,"Customers cannot administer");
+
+  const priced=await call("/api/admin/config",{addOnId:"storage",price:45},admin.cookie);
+  assert.equal(priced.data.admin.config.addOns[0].price,45);
+  const solo=await call("/api/admin/config",{planId:"solo",price:320,storageGb:12},admin.cookie);
+  assert.equal(solo.data.admin.config.plans.find((p:any)=>p.id==="solo").storageGb,12);
+  assert.equal(found(solo.data,sika.id).monthlyPrice,299,"Existing customers keep their price");
+  assert.equal((await call("/api/admin/config",{planId:"solo",price:-1},admin.cookie)).status,400);
+
   console.log("Makarios behavioral checks passed");
 }finally{
   server.kill("SIGTERM");

@@ -43,7 +43,7 @@ const initial:any = {
   users:demoMode?demoUsers:{},
   orgs:demoMode?{crestfield:schoolData(),rising:{...schoolData("Kofi Kitchen","Kofi Asare"),school:{...schoolData("Kofi Kitchen","Kofi Asare").school,city:"Kumasi",students:312,type:"Restaurant"},provisioning:{status:"FAILED",progress:62,message:"Workspace setup needs attention",error:"External development provider timed out during site configuration"}}}:{},
   config:{countries:[{code:"GH",name:"Ghana",currency:"GHS",gateway:"DEVELOPMENT",active:true}],plans:planCatalogue,addOns:addOnCatalogue,blueprints:[{id:"school-gh",name:"Ghana School",vertical:"School",version:1,status:"PUBLISHED"}],features:{payments:"development",provisioning:"development",domains:"development",notifications:"development"}},
-  paymentEvents:[{id:1,school:"Crestfield Academy",amount:499,status:"PENDING",provider:"Development",time:"Today"}],
+  paymentEvents:[{id:1,school:"Ama Studio",amount:299,status:"PENDING",provider:"Development",time:"Today"}],
   globalAudit:[{id:1,action:"Demo environment created",actor:"System",time:"Today, 08:30"}]
 };
 if(process.env.ADMIN_EMAIL&&process.env.ADMIN_PASSWORD){
@@ -78,7 +78,7 @@ const session = (req:any) => {
 };
 const view = (store:any,email:string) => {
   const user=store.users[email]; const data=user.orgId?store.orgs[user.orgId]:(Object.values(store.orgs)[0]||{school:{},provisioning:{},notifications:[],team:[],support:[],integrations:[],training:[],audit:[]});
-  const admin=user.role==="ADMIN"?{schools:Object.entries(store.orgs).map(([id,value]:any)=>({id,...value.school,provisioning:value.provisioning})),config:store.config,paymentEvents:store.paymentEvents,globalAudit:store.globalAudit,support:Object.entries(store.orgs).flatMap(([orgId,value]:any)=>value.support.map((ticket:any)=>({...ticket,orgId,school:value.school.name})))}:undefined;
+  const admin=user.role==="ADMIN"?{schools:Object.entries(store.orgs).map(([id,value]:any)=>({id,...value.school,provisioning:value.provisioning,addOns:value.addOns||{},notes:value.notes||[],audit:value.audit||[],owner:value.team?.[0]?.name,users:value.team?.length||1})),config:store.config,paymentEvents:store.paymentEvents,globalAudit:store.globalAudit,support:Object.entries(store.orgs).flatMap(([orgId,value]:any)=>value.support.map((ticket:any)=>({...ticket,orgId,school:value.school.name})))}:undefined;
   return {...data,session:{name:user.name,email:user.email,role:user.role},catalog:store.config,admin};
 };
 const requireUser=(req:any,res:any,next:any)=>{
@@ -116,11 +116,37 @@ app.post("/api/provision/retry",requireUser,async(req:any,res)=>{
   if(user.role==="OWNER"&&s.orgs[orgId].school.workspaceStatus==="SUSPENDED")return res.status(423).json({error:"This workspace is suspended. Contact Makarios support."});
   const data=s.orgs[orgId],job=await developmentServices.provisioning.provision({organizationId:orgId,blueprintId:"school-gh"}),result=await developmentServices.provisioning.getStatus(job.jobId);data.provisioning={status:result.status.toUpperCase(),progress:100,message:"Your workspace is ready",jobId:job.jobId,provider:developmentServices.provisioning.mode};data.school.workspace="Ready";const event={id:Date.now(),action:"Development workspace setup completed",actor:user.name,time:"Just now"};data.audit.unshift(event);s.globalAudit.unshift({...event,school:data.school.name});write(s);res.json(view(s,req.email));
 });
+const validPrice=(x:any)=>typeof x==="number"&&Number.isFinite(x)&&x>0&&x<=100000;
 app.post("/api/admin/config",requireUser,(req:any,res)=>{
   const s=read(),user=s.users[req.email];if(user.role!=="ADMIN")return res.status(403).json({error:"Administrator access required"});
-  if(!text(req.body.planName)||!Number.isInteger(Number(req.body.price))||Number(req.body.price)<0)return res.status(400).json({error:"Enter a valid plan and price"});
-  s.config.plans[0]={...s.config.plans[0],name:req.body.planName.trim(),price:Number(req.body.price)};s.globalAudit.unshift({id:Date.now(),action:"Updated school plan configuration",actor:user.name,time:"Just now"});write(s);res.json(view(s,req.email));
+  const {planId,addOnId,planName,price,storageGb}=req.body;
+  if(!validPrice(Number(price)))return res.status(400).json({error:"Enter a price above zero"});
+  let changed:string;
+  if(addOnId){
+    const addOn=s.config.addOns.find((a:any)=>a.id===addOnId);if(!addOn)return res.status(404).json({error:"Add-on not found"});
+    addOn.price=Number(price);changed=`${addOn.name} price set to GHS ${addOn.price}`;
+  }else{
+    const plan=planId?s.config.plans.find((p:any)=>p.id===planId):s.config.plans[0];if(!plan)return res.status(404).json({error:"Plan not found"});
+    if(planName!==undefined){if(!text(planName))return res.status(400).json({error:"Enter a plan name"});plan.name=planName.trim()}
+    if(storageGb!==undefined){if(!Number.isInteger(Number(storageGb))||Number(storageGb)<1||Number(storageGb)>1000)return res.status(400).json({error:"Storage must be 1 to 1000 GB"});plan.storageGb=Number(storageGb)}
+    plan.price=Number(price);changed=`${plan.name} plan set to GHS ${plan.price}, ${plan.storageGb} GB`;
+  }
+  s.globalAudit.unshift({id:Date.now(),action:changed,actor:user.name,time:new Date().toISOString()});write(s);res.json(view(s,req.email));
 });
+/** One readable line for the activity record, worded after the change has been applied. */
+const describeAction=(action:string,body:any,org:any)=>({
+  change_plan:`Plan changed to ${org?.school.plan}`,
+  extend_trial:`Trial extended to ${org?.school.trialEnds}`,
+  add_note:"Internal note added",
+  complete_request:`Request completed: ${body.value}`,
+  toggle_school:org?.school.accountStatus==="SUSPENDED"?"Account suspended":"Account reactivated",
+  toggle_workspace:org?.school.workspaceStatus==="SUSPENDED"?"Site suspended":"Site resumed",
+  activate_subscription:"Subscription activated",
+  confirm_payment:"Payment confirmed",
+  close_support:"Support request closed",
+  toggle_country:`Country ${body.id} changed`,
+  publish_blueprint:`Template ${body.id} published`
+}[action]||action);
 app.post("/api/admin/action",requireUser,(req:any,res)=>{
   const s=read(),user=s.users[req.email];if(user.role!=="ADMIN")return res.status(403).json({error:"Administrator access required"});
   const {action,id}=req.body;
@@ -131,8 +157,31 @@ app.post("/api/admin/action",requireUser,(req:any,res)=>{
   else if(action==="toggle_workspace"){const org=s.orgs[id];if(!org)return res.status(404).json({error:"Business not found"});org.school.workspaceStatus=org.school.workspaceStatus==="SUSPENDED"?"ACTIVE":"SUSPENDED"}
   else if(action==="close_support"){let found=false;for(const org of Object.values(s.orgs) as any[]){const ticket=org.support.find((x:any)=>x.id===id);if(ticket){ticket.status="Closed";found=true}}if(!found)return res.status(404).json({error:"Ticket not found"})}
   else if(action==="confirm_payment"){const event=s.paymentEvents.find((x:any)=>x.id===id);if(!event)return res.status(404).json({error:"Payment event not found"});event.status="CONFIRMED"}
+  else if(["change_plan","extend_trial","add_note","complete_request"].includes(action)){
+    const org=s.orgs[id],value=req.body.value;if(!org)return res.status(404).json({error:"Business not found"});
+    if(action==="change_plan"){
+      const plan=s.config.plans.find((p:any)=>p.active&&p.id===value);if(!plan)return res.status(400).json({error:"Choose an available plan"});
+      Object.assign(org.school,{plan:plan.name,planId:plan.id,monthlyPrice:plan.price});
+      // a monthly add-on the new plan does not offer stops being billed
+      for(const addOn of s.config.addOns)if(addOn.billing==="month"&&!addOn.plans.includes(plan.id)&&org.addOns?.[addOn.id])org.addOns[addOn.id]=0;
+    }else if(action==="extend_trial"){
+      if(org.school.subscriptionStatus!=="TRIAL")return res.status(400).json({error:"Only a trial can be extended"});
+      if(![7,14,30].includes(value))return res.status(400).json({error:"Extend by 7, 14 or 30 days"});
+      const from=Math.max(Date.now(),Date.parse(org.school.trialEnds)||0);
+      org.school.trialEnds=new Date(from+value*86400000).toISOString().slice(0,10);
+    }else if(action==="add_note"){
+      if(!text(value,2,500))return res.status(400).json({error:"Write a note of 2 to 500 characters"});
+      org.notes=[{id:Date.now(),text:value.trim(),author:user.name,time:new Date().toISOString()},...(org.notes||[])];
+    }else{
+      const addOn=s.config.addOns.find((a:any)=>a.id===value&&a.billing==="once");
+      if(!addOn||!org.addOns?.[addOn.id])return res.status(400).json({error:"That request is not open"});
+      org.addOns[addOn.id]=0;
+    }
+  }
   else return res.status(400).json({error:"Unknown action"});
-  s.globalAudit.unshift({id:Date.now(),action:`Admin action: ${action}`,actor:user.name,time:"Just now"});write(s);res.json(view(s,req.email));
+  const target=s.orgs[id],entry={id:Date.now(),action:describeAction(action,req.body,target),actor:user.name,time:new Date().toISOString(),...(target?{orgId:id,school:target.school.name}:{})};
+  if(target)target.audit.unshift(entry);
+  s.globalAudit.unshift(entry);write(s);res.json(view(s,req.email));
 });
 app.post("/api/team",requireUser,(req:any,res)=>{
   const s=read(),user=s.users[req.email];if(user.role!=="OWNER"||!user.orgId)return res.status(403).json({error:"Only the business owner can invite teammates"});
