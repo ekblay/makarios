@@ -38,6 +38,14 @@ docker compose -f dev/docker-compose.yml restart bench
 - Restaurant: http://restaurant.localhost:8000 (back office at `/ury`, order screen at `/pos`)
 - Log in as `Administrator` with the `--admin-password` value in `setup.sh`.
 
+## Apply a customer's answers
+
+Sets up the photography site from the answers a business gave in the portal: packages become priced items, payment choices become payment options, and the deposit becomes the payment terms. The site is shared, so this is a test of the setup, not a site per customer.
+
+```bash
+python3 dev/apply_setup.py "Bright Frame"
+```
+
 ## Stop, start, remove
 
 ```bash
