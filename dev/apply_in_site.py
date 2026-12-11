@@ -1,4 +1,4 @@
-"""Runs inside the bench container. Started by apply_setup.py with a template name and encoded answers."""
+"""Runs inside the bench container. Started by apply_setup.py with a template name, encoded answers and optionally a site."""
 
 import base64
 import json
@@ -88,6 +88,25 @@ def deposit(answer: str, company: str) -> None:
     print(f"  payment terms: {title}")
 
 
+def make_orderable(dishes: list, branch: str, warehouse: str) -> None:
+    """The till greys out a dish with no production record, and the kitchen only receives its own item groups."""
+    units = frappe.get_all("URY Production Unit", {"branch": branch}, ["name", "department"], order_by="name")
+    if not units:
+        raise RuntimeError(f"{branch} has no kitchen to send orders to.")
+    kitchen = frappe.get_doc("URY Production Unit", units[0].name)
+    if not frappe.db.exists("URY Production Item Groups", {"item_group": "Products", "parent": ["in", [u.name for u in units]]}):
+        kitchen.append("item_groups", {"item_group": "Products"})
+        kitchen.save()
+    for dish in dishes:
+        if not frappe.db.exists("URY Item Production Configuration", {"item": dish, "branch": branch}):
+            frappe.get_doc({
+                "doctype": "URY Item Production Configuration", "item": dish, "branch": branch,
+                "department": units[0].department, "active": 1, "production_policy": "DIRECT_RETAIL",
+                # sold without counting stock, which the questionnaire does not set up yet
+                "direct_retail_warehouse": warehouse, "availability_mode": "Always Available", "controlled_by_sales_plan": 0,
+            }).insert()
+
+
 def menu(rows: list, business: str, branch: str, profile) -> None:
     """Gives the branch a menu holding only this business's dishes. The sample menu is left in place."""
     if not rows:
@@ -103,6 +122,7 @@ def menu(rows: list, business: str, branch: str, profile) -> None:
     doc.enabled = 1
     doc.set("items", items)
     doc.insert() if doc.is_new() else doc.save()
+    make_orderable([row["name"] for row in rows], branch, profile.warehouse)
     frappe.db.set_value("Branch", branch, "custom_active_menu", doc.name)
     profile.selling_price_list = frappe.db.get_value("URY Menu", doc.name, "price_list")
 
@@ -115,7 +135,7 @@ def tables(count: int, branch: str) -> None:
         frappe.db.set_value("URY Table", name, "disabled", int(position >= count))
     room = frappe.db.get_value("URY Table", names[0], "restaurant_room") if names else frappe.db.get_value("URY Room", {"branch": branch})
     for number in range(len(names) + 1, count + 1):
-        frappe.get_doc({"doctype": "URY Table", "table_name": f"T{number}", "branch": branch, "restaurant_room": room, "no_of_seats": 4}).insert()
+        frappe.get_doc({"doctype": "URY Table", "branch": branch, "restaurant_room": room, "no_of_seats": 4}).insert(set_name=f"T{number}")
     print(f"  tables in use: {count}")
 
 
@@ -136,6 +156,8 @@ def restaurant(answers: dict, business: str, company: str, abbr: str) -> set:
     modes.sort(key=lambda mode: mode != "Cash")
     if modes:
         profile.set("payments", [{"mode_of_payment": mode, "default": int(i == 0)} for i, mode in enumerate(modes)])
+    # no receipt printer is set up, and by default the till takes no payment until a bill has printed
+    profile.custom_enable_payment_without_printing = 1
     profile.save()
     return {"menu", "tables", "payments"}
 
@@ -144,8 +166,9 @@ def restaurant(answers: dict, business: str, company: str, abbr: str) -> set:
 TEMPLATES = {"Photography": ("photo.localhost", photography), "Restaurant": ("restaurant.localhost", restaurant)}
 
 
-def main(template: str, answers: dict, business: str) -> None:
-    site, apply = TEMPLATES[template]
+def main(template: str, answers: dict, business: str, own_site: str) -> None:
+    shared_site, apply = TEMPLATES[template]
+    site = own_site or shared_site
     frappe.init(site)
     frappe.connect()
     frappe.set_user("Administrator")
@@ -163,4 +186,4 @@ def main(template: str, answers: dict, business: str) -> None:
 
 
 sent = json.loads(base64.b64decode(sys.argv[2]))
-main(sys.argv[1], sent["answers"], sent["business"])
+main(sys.argv[1], sent["answers"], sent["business"], sys.argv[3] if len(sys.argv) > 3 else "")

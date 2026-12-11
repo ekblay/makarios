@@ -49,6 +49,16 @@ Sets up a test site from the answers a business gave in the portal. The site is 
 python3 dev/apply_setup.py "Bright Frame"
 ```
 
+## A site for each customer
+
+Creates a new site named after the business (for example `bright-frame.localhost`), with its own company, and sets it up from the customer's answers. It takes a few minutes the first time, and running it again reapplies the answers.
+
+```bash
+python3 dev/create_site.py "Bright Frame"
+```
+
+Restaurant dishes are sold without counting stock, and the till takes payment without printing a bill first.
+
 ## Stop, start, remove
 
 ```bash
