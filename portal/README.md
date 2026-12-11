@@ -1,6 +1,6 @@
 # Portal prototype
 
-Imported from a Replit project. The screens are worth keeping. `server.ts` is to be replaced by calls to Frappe (build plan, step 5).
+Imported from a Replit project. The screens are worth keeping. `server.ts` is to be replaced by calls to Frappe (build plan, steps 5 and 6).
 
 ## Run
 

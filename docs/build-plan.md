@@ -74,6 +74,27 @@ Done when: a table order reaches the kitchen screen, is billed with the correct 
 
 Not in the first version: delivery platforms, online ordering and reservations.
 
+## Admin console
+
+Where Makarios staff run the business. Customers never see it. The spec calls it a first-class product (sections 15 to 18).
+
+It runs from its own control site, separate from every customer site, and holds the record of who the customers are, what they pay and where their sites live. The prototype's admin screens are the starting design.
+
+| First version | Does |
+|---|---|
+| Customers | Find a customer, see their business, template, site and status, add an internal note |
+| Plans and subscriptions | Plans priced per country, trials, change plan, extend a trial |
+| Payments to Makarios | Paid, failed and retried payments, kept apart from what customers collect from their own customers |
+| Sites | Create from a template, retry a failed setup, suspend, reactivate, see the last backup |
+| Storage and limits | Space and users used by each site against its plan |
+| Staff and audit | Staff roles, and a record of every admin action |
+
+Suspending, restoring and plan changes ask for confirmation and are recorded. Money in different currencies is never added together.
+
+Later: support tickets, analytics and growth charts, editing templates, managing servers and domains, country packs beyond Ghana.
+
+Done when: staff can take a test customer from sign-up to a working site, see its payment and storage, suspend it and bring it back, with each action in the audit record.
+
 ## Order of work
 
 0. **Compatibility test.** Install both sets of apps on version 16 and run both flows by hand. Check that CRM, URY and frappe_paystack work together, and what URY does when the internet drops.
@@ -83,7 +104,8 @@ Not in the first version: delivery platforms, online ordering and reservations.
 2. **Photography template.** It goes first because it depends least on community apps.
 3. **Restaurant template.**
 4. **Provisioning script** on one DigitalOcean server: new site, apps, template, web address, daily backup, and a tested restore.
-5. **Connect the prototype portal.** Replace its backend with calls to Frappe, add both templates and their questionnaires, and remove the school defaults.
+5. **Admin console.** Its own piece of work, built on the provisioning script. See "Admin console".
+6. **Connect the customer portal.** Replace the prototype's backend with calls to Frappe, add both templates and their questionnaires, and remove the school defaults.
 
 ## Risks
 
@@ -95,5 +117,8 @@ Not in the first version: delivery platforms, online ordering and reservations.
 
 ## To decide
 
+- Is the control site our own app, or built on Frappe's hosting manager, Press (AGPL)? Compare before step 4, since it decides how sites are created.
+- Do the admin screens stay in React, or use Frappe's own desk for the first version?
+- What each plan includes: price, users and storage.
 - What kind of restaurant is first: table service, or counter and takeaway?
 - One real photographer and one real restaurant willing to try it. Their answers should shape the questionnaires.
