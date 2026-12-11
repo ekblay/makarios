@@ -112,6 +112,10 @@ def engagements(business: str, abbr: str, email: str) -> None:
         }).insert()
 
 
+def hotels_and_stays(business: str, abbr: str, email: str) -> None:
+    """Kamra keeps its own rooms and bookings, so the site only needs its company and apps for now."""
+
+
 def food_and_drink(business: str, abbr: str, email: str) -> None:
     """Creates the branch, dining room, till and kitchen with the restaurant system's own setup."""
     if not frappe.db.exists("Customer", "Walk-in Customer"):
@@ -141,7 +145,7 @@ def main(site: str, sent: dict) -> None:
     frappe.set_user("Administrator")
     try:
         abbr = company(sent["business"], sent["owner"], sent["email"])
-        setup = {"Creative services": creative_services, "Food and drink": food_and_drink, "Personal brand": engagements, "Musicians and freelancers": engagements}[sent["template"]]
+        setup = {"Creative services": creative_services, "Food and drink": food_and_drink, "Hotels and stays": hotels_and_stays, "Personal brand": engagements, "Musicians and freelancers": engagements}[sent["template"]]
         setup(sent["business"], abbr, sent["email"])
         owner_login(site, sent["email"])
         frappe.db.commit()

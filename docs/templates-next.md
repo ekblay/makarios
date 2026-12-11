@@ -37,17 +37,28 @@ One template for both, since musicians book dates and freelancers book projects,
 
 ## 3. Hotels and stays
 
-Named for what it covers: hotels, guest houses, lodges and short-term rentals. **The portal side is in (name, tags, questions, template page, marked "being built"). The site side waits on a compatibility test of Kamra.**
+Named for what it covers: hotels, guest houses, lodges and short-term rentals. **Kamra was downloaded and tried on 2026-12-11. It works for rooms, bookings and check-in, with gaps for Ghana listed below, so the template stays marked "being built" on the website.**
 
-| Candidate | What we know |
+What was tried (Kamra 2.8.9, `main` branch, commit 3e6c39c, Apache-2.0, on Frappe 16 beside ERPNext on one site):
+
+| Check | Result |
 |---|---|
-| Kamra | Open source property management system for Frappe 16. Its repository says the licence is Apache-2.0, and that releases before the change stay AGPL-3.0. About 1,400 commits, version 1.0 shipped July 2026, 135 stars. Rooms and rate plans, a reservation chart, front desk, housekeeping with a phone page, guest bills with deposits and a night audit, a restaurant till with room charges, and a public booking page. Needs the `payments` app, not ERPNext. Production installs track the `main` branch. These are the project's own claims, not yet tried |
-| ERPNext's own Hospitality module | Rooms, reservations, invoicing from a reservation. Its documentation calls it early stage |
-| Build our own | Only if both fall short |
+| Install beside ERPNext | Works, if Kamra goes in after the company is set up. Kamra closes Frappe's own setup wizard on install, and ERPNext's company setup runs through that wizard, so installing it first fails. `dev/create_site.py` now installs Kamra last |
+| Rooms and rates from the answers | Works. 2 room types and 12 rooms, rooms numbered from 101, nightly rates and the deposit percentage set. Applied by `hotels_and_stays` in `dev/apply_in_site.py`, which calls Kamra's `setup_property` |
+| Book a stay and check in | Works from the desk. Two nights in a family suite priced at GHS 1,260 (GHS 1,200 plus 5% tax, see below) |
+| Public booking page | Works at `/kamra/book`. A guest booked a room with no login. The policy was "Pay at the hotel", so no deposit was asked online |
+| Kitchen and ERPNext stock clash | Already fixed by Kamra (its issue 131). Its kitchen records are now their own "Ingredient Ledger Entry", and ERPNext's stock ledger is untouched. Checked on the test site |
+| Taking a deposit | Recorded, but **Mobile Money is not a payment mode.** The choices are Cash, Card, UPI, Bank Transfer and Other. I recorded it as Other with the reference |
 
-Check before choosing: the licence file in the version we install (Apache-2.0 is fine for hosting customers, AGPL would oblige us to publish our changes), that it runs beside ERPNext on one site (its notes mention a clash between its kitchen records and ERPNext stock), and that a guest can book from the public page and pay a deposit through Paystack. Ghana needs the tourism levy and VAT confirmed by an accountant. Syncing with Booking.com and similar is out of scope.
+Gaps before a real hotel can use it:
+1. **Mobile Money** needs adding as a payment mode. Kamra's modes come from a per-country "pack", and the mode list is fixed in the record. Ghana has no pack, so a small Ghana pack and one extra option belong in `apps/makarios_core`.
+2. **Ghana tax.** With no pack, Kamra charged a generic 5%. Ghana's VAT and tourism levy need confirming with an accountant before any real bill.
+3. **Online deposits.** Kamra has no Paystack link. Its online payment gateways are per country and Ghana has none. A Paystack link would also go in `makarios_core`.
+4. **Answers not applied yet:** how guests book, food for guests, and housekeeping.
+5. **Full bill at check-out** was not tried, only the deposit.
+6. **Name.** The licence lets us host it for customers, but its trademark page says a changed fork we offer as a service needs another name. We run it unchanged, so this is fine for now. Do not rebrand it.
 
-The questions asked: what kind of place, how many rooms, room types and rates, how guests book, deposit, payment options, food for guests, and whether to track housekeeping.
+Syncing with Booking.com and similar is out of scope.
 
 ## Sources
 

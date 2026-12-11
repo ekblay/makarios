@@ -185,9 +185,52 @@ def engagements(answers: dict, business: str, company: str, abbr: str) -> set:
     return {"fees", "services", "payments", "deposit", "channels", "booked", "work"}
 
 
+def code_for(name: str, taken: set) -> str:
+    """A short room type code from its name, made unique."""
+    base = "".join(w[0] for w in name.split()).upper() or "RM"
+    code, n = base, 2
+    while code in taken:
+        code, n = f"{base}{n}", n + 1
+    taken.add(code)
+    return code
+
+
+def hotels_and_stays(answers: dict, business: str, company: str, abbr: str) -> set:
+    """Sets up the property in Kamra. The rooms are numbered from 101, split across the room types in order."""
+    payment_options(answers.get("payments") or [], company, abbr)
+    from kamra.api import setup_property
+
+    types = [t for t in (answers.get("roomTypes") or []) if t.get("name")]
+    if not types:
+        types = [{"name": "Standard room", "price": 0}]
+    total = max(int(answers.get("rooms") or len(types)), len(types))
+    per, extra = divmod(total, len(types))
+    codes, room_types, rooms, number = set(), [], [], 101
+    for i, t in enumerate(types):
+        code = code_for(t["name"], codes)
+        room_types.append({"code": code, "name": t["name"], "base_price": t.get("price") or 0})
+        count = per + (1 if i < extra else 0)
+        rooms.append({"room_type_code": code, "numbers": [str(number + n) for n in range(count)]})
+        number += count
+    prop = {"property_name": business, "currency": "GHS"}
+    if answers.get("kind") == "Short-term rental":
+        prop["property_kind"] = "Short Term Rental"
+    if frappe.db.exists("Property", business):
+        print(f"  property already set up: {business}")
+    else:
+        made = setup_property({"property": prop, "room_types": room_types, "rooms": rooms})
+        print(f"  property: {made['property']}, {made['room_types']} room types, {made['rooms']} rooms")
+    percent = DEPOSITS.get(answers.get("deposit"))
+    if percent:
+        frappe.db.set_value("Property", business, "deposit_pct", percent)
+        print(f"  deposit to confirm a stay: {percent}%")
+    return {"kind", "rooms", "roomTypes", "payments", "deposit"}
+
+
 # the template a customer chose, the shared test site for it (none for newer templates) and what applies the answers
 TEMPLATES = {"Creative services": ("photo.localhost", creative_services), "Food and drink": ("restaurant.localhost", food_and_drink),
-             "Personal brand": ("", engagements), "Musicians and freelancers": ("", engagements)}
+             "Personal brand": ("", engagements), "Musicians and freelancers": ("", engagements),
+             "Hotels and stays": ("", hotels_and_stays)}
 
 
 def main(template: str, answers: dict, business: str, own_site: str) -> None:

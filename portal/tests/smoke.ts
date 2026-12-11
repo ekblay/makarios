@@ -159,6 +159,12 @@ try{
   assert.equal((await play({services:[{name:"Two-hour set",price:0}]})).status,400,"A rate needs a price");
   const booked=await play({craft:["Musician or band"],work:["Gigs and shows"],services:[{name:"Two-hour set",price:2500}],deposit:"30%",payments:["Mobile money"],channels:["WhatsApp"],whatsapp:"No",website:"Not now"},true);
   assert.deepEqual(booked.data.setup.answers.services,[{name:"Two-hour set",price:2500}]);
+  const inn=await call("/api/onboarding",{owner:"Abena Frimpong",email:"abena@sunrise.test",school:"Sunrise Guest House",city:"Cape Coast",students:1,type:"Hotels and stays",password:"a-long-password",planId:"business"});
+  const stay=(answers:any,finish=false)=>call("/api/setup",{answers,finish},inn.cookie);
+  assert.equal((await stay({kind:"Castle"})).status,400,"Only the listed kinds of place are accepted");
+  assert.equal((await stay({roomTypes:[{name:"Double",price:0}]})).status,400,"A room type needs a nightly rate");
+  const rooms=await stay({kind:"Guest house",rooms:12,roomTypes:[{name:"Double",price:350}],booking:["Walk-in"],deposit:"30%",payments:["Mobile money"],food:"No",housekeeping:"Yes",website:"Not now"},true);
+  assert.equal(rooms.data.setup.answers.rooms,12);
   console.log("Makarios behavioral checks passed");
 }finally{
   server.kill("SIGTERM");

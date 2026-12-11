@@ -130,7 +130,7 @@ app.post("/api/onboarding",(req,res)=>{
 // Sites are created by the script in dev/, in the Docker containers on this machine, so only in development.
 const canBuildSites=process.env.NODE_ENV!=="production";
 const siteScript=process.env.SITE_SCRIPT||path.resolve(here,"../dev/create_site.py");
-const siteTemplates=["Creative services","Food and drink","Personal brand","Musicians and freelancers"];
+const siteTemplates=["Creative services","Food and drink","Personal brand","Musicians and freelancers","Hotels and stays"];
 let building=false; // one at a time: creating a site is heavy
 /** A site name from the business name that no other business or shared test site holds. */
 const siteName=(store:any,orgId:string)=>{

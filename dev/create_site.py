@@ -16,12 +16,15 @@ from apply_setup import ROOT, apply, encode, find_account, in_bench, load_state,
 
 APPS = {
     "Creative services": ["erpnext", "payments", "frappe_paystack", "crm", "builder"],
+    "Hotels and stays": ["erpnext", "payments", "frappe_paystack", "kamra", "builder"],
     "Food and drink": ["erpnext", "payments", "frappe_paystack", "ury", "builder"],
     "Musicians and freelancers": ["erpnext", "payments", "frappe_paystack", "crm", "builder", "frappe_whatsapp", "makarios_core"],
     "Personal brand": ["erpnext", "payments", "frappe_paystack", "crm", "builder", "frappe_whatsapp", "makarios_core"],
 }
 
 
+# Kamra closes Frappe's setup wizard when it is installed, and the company is set up through that wizard
+AFTER_COMPANY = {"kamra"}
 COMPOSE = ["docker", "compose", "-f", str(ROOT / "dev" / "docker-compose.yml")]
 
 
@@ -73,11 +76,16 @@ def main() -> None:
             makarios_core()
         # throwaway local test passwords, the same as the other test sites (see setup.sh)
         in_bench(f"[ -d sites/{site} ] || bench new-site {site} --mariadb-root-password 123 --admin-password admin --mariadb-user-host-login-scope='%'")
+        def install(apps):
+            for app in apps:
+                in_bench(f"bench --site {site} list-apps | grep -qw {app} || bench --site {site} install-app {app}")
+
         step = "installing the apps"
-        for app in APPS[template]:
-            in_bench(f"bench --site {site} list-apps | grep -qw {app} || bench --site {site} install-app {app}")
+        install([app for app in APPS[template] if app not in AFTER_COMPANY])
         step = "setting up the business"
         in_bench(f"cd sites && ../env/bin/python - {site} {sent}", "prepare_site.py")
+        step = "installing the apps"
+        install([app for app in APPS[template] if app in AFTER_COMPANY])
         apply(org, site)
         in_bench(f"bench --site {site} clear-cache")
     except subprocess.CalledProcessError:
