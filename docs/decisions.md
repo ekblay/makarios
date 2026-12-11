@@ -9,6 +9,7 @@
 | 2026-12-11 | The admin console is its own piece of work, covering customers, subscriptions, payments, sites and storage. |
 | 2026-12-11 | Three plans: Website, Solo and Business. Storage beyond the plan is charged to the customer. Plan prices (GHS 99, 299, 499 a month) are proposals until costed. |
 | 2026-12-11 | Add-ons are bought inside the customer portal: extra storage GHS 40 per 10 GB a month, team access GHS 150 a month, setup help GHS 300 once, training GHS 200 once. Confirmed. |
+| 2026-12-11 | The setup questions for photography and restaurants are confirmed. They live in `portal/src/onboarding/questions.ts`. |
 
 ## Open
 

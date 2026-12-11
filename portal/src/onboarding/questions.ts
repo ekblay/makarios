@@ -1,6 +1,6 @@
 /**
  * The setup questionnaire, shared by the server (validation) and the screens.
- * These are first drafts: change the wording and options here.
+ * Change the wording and options here.
  */
 export type Question = {
   id: string;
