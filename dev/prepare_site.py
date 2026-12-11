@@ -48,7 +48,7 @@ def owner_login(site: str, email: str) -> None:
         print(f"Invite: {link}")
 
 
-def photography(business: str, abbr: str, email: str) -> None:
+def creative_services(business: str, abbr: str, email: str) -> None:
     # the CRM keeps its own currency and does not take it from the company
     frappe.db.set_single_value("FCRM Settings", "currency", "GHS")
 
@@ -112,7 +112,7 @@ def engagements(business: str, abbr: str, email: str) -> None:
         }).insert()
 
 
-def restaurant(business: str, abbr: str, email: str) -> None:
+def food_and_drink(business: str, abbr: str, email: str) -> None:
     """Creates the branch, dining room, till and kitchen with the restaurant system's own setup."""
     if not frappe.db.exists("Customer", "Walk-in Customer"):
         frappe.get_doc({"doctype": "Customer", "customer_name": "Walk-in Customer"}).insert()
@@ -141,7 +141,7 @@ def main(site: str, sent: dict) -> None:
     frappe.set_user("Administrator")
     try:
         abbr = company(sent["business"], sent["owner"], sent["email"])
-        setup = {"Photography": photography, "Restaurant": restaurant, "Personal brand": engagements, "Musicians and freelancers": engagements}[sent["template"]]
+        setup = {"Creative services": creative_services, "Food and drink": food_and_drink, "Personal brand": engagements, "Musicians and freelancers": engagements}[sent["template"]]
         setup(sent["business"], abbr, sent["email"])
         owner_login(site, sent["email"])
         frappe.db.commit()

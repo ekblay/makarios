@@ -25,10 +25,10 @@ const website: Step = {
 };
 
 const templates: Record<string, Step[]> = {
-  Photography: [
+  "Creative services": [
     { title: "Your work", questions: [
-      { id: "shoots", label: "What do you photograph?", type: "multi", options: ["Weddings", "Portraits", "Events", "Products", "Schools and graduations", "Other"] },
-      { id: "studio", label: "Where do you shoot?", type: "single", options: ["In my studio", "At the client's location", "Both"] },
+      { id: "craft", label: "What do you do?", type: "multi", options: ["Photography", "Videography", "Design", "Makeup and beauty", "Decoration", "Event planning", "Other"] },
+      { id: "studio", label: "Where do you work?", type: "single", options: ["In my studio", "At the client's location", "Both"] },
     ] },
     { title: "Packages and deposits", questions: [
       { id: "packages", label: "Your packages and prices", type: "priceList", hint: "Add a few. You can change them later.", optional: true },
@@ -36,7 +36,7 @@ const templates: Record<string, Step[]> = {
     ] },
     { title: "Payment and delivery", questions: [
       payments,
-      { id: "delivery", label: "How do clients receive their photos?", type: "multi", options: ["Online gallery", "Prints", "USB drive", "Messaging apps"] },
+      { id: "delivery", label: "How do clients receive their work?", type: "multi", options: ["Online gallery", "Prints", "USB drive", "Messaging apps"] },
     ] },
   ],
   "Personal brand": [
@@ -70,7 +70,7 @@ const templates: Record<string, Step[]> = {
       { id: "whatsapp", label: "Do you have a WhatsApp Business account?", type: "single", options: ["Yes", "No", "Not sure"] },
     ] },
   ],
-  Restaurant: [
+  "Food and drink": [
     { title: "Your service", questions: [
       { id: "service", label: "How do you serve customers?", type: "multi", options: ["Table service", "Counter and takeaway", "Delivery"] },
       { id: "tables", label: "How many tables do you have?", type: "number", hint: "Enter 0 if you have none." },

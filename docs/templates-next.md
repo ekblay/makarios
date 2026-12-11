@@ -56,6 +56,6 @@ Before committing: a compatibility test like the one done for URY (installs on v
 
 ## Tags, and an idea for later
 
-Templates carry tags (who they suit, what they switch on), and the Templates page filters by them. A tag is only a label for now; the names Photography and Restaurant remain the stored template types, because renaming them would touch customers' records and the test sites.
+Templates carry tags (who they suit, what they switch on), and the Templates page filters by them. Photography and Restaurant were renamed to Creative services and Food and drink, so a videographer or a cafe does not think the template is not for them. The shared test sites keep their host names, photo.localhost and restaurant.localhost.
 
 Thinking out loud, not planned: instead of a template per trade, an AI step could read what a business does and propose which building blocks it needs (bookings record, deposits, orders and kitchen, inbox, website). The safe shape is that it only picks from a fixed list of blocks, the owner confirms the proposal, and the same deterministic setup applies it. The tags and the shared engagement engine are the first step towards blocks.

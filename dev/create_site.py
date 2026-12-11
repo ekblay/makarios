@@ -15,8 +15,8 @@ from pathlib import Path
 from apply_setup import ROOT, apply, encode, find_account, in_bench, load_state, ready_customer
 
 APPS = {
-    "Photography": ["erpnext", "payments", "frappe_paystack", "crm", "builder"],
-    "Restaurant": ["erpnext", "payments", "frappe_paystack", "ury", "builder"],
+    "Creative services": ["erpnext", "payments", "frappe_paystack", "crm", "builder"],
+    "Food and drink": ["erpnext", "payments", "frappe_paystack", "ury", "builder"],
     "Musicians and freelancers": ["erpnext", "payments", "frappe_paystack", "crm", "builder", "frappe_whatsapp", "makarios_core"],
     "Personal brand": ["erpnext", "payments", "frappe_paystack", "crm", "builder", "frappe_whatsapp", "makarios_core"],
 }

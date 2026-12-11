@@ -41,7 +41,7 @@ try{
   const ready=await call("/api/provision/retry",{},signup.cookie);
   assert.equal(ready.data.provisioning.status,"READY");
 
-  const tier={owner:"Ama Sika",password:"secure-pass",school:"Sika Studio",city:"Accra",students:10,type:"Photography"};
+  const tier={owner:"Ama Sika",password:"secure-pass",school:"Sika Studio",city:"Accra",students:10,type:"Creative services"};
   const website=await call("/api/onboarding",{...tier,email:`web-${Date.now()}@sika.test`,planId:"website"});
   assert.equal(website.data.school.monthlyPrice,99,"The chosen plan sets the price");
   assert.equal((await call("/api/onboarding",{...tier,email:`bad-${Date.now()}@sika.test`,planId:"free-forever"})).status,400,"Unknown plan rejected");
@@ -111,7 +111,7 @@ try{
   assert.equal(found(solo.data,sika.id).monthlyPrice,299,"Existing customers keep their price");
   assert.equal((await call("/api/admin/config",{planId:"solo",price:-1},admin.cookie)).status,400);
 
-  const newcomer=await call("/api/onboarding",{owner:"Efua Owusu",email:"efua@chop.test",school:"Efua Chop Bar",city:"Accra",students:1,type:"Restaurant",password:"a-long-password",planId:"solo"});
+  const newcomer=await call("/api/onboarding",{owner:"Efua Owusu",email:"efua@chop.test",school:"Efua Chop Bar",city:"Accra",students:1,type:"Food and drink",password:"a-long-password",planId:"solo"});
   const setup=(answers:any,finish=false)=>call("/api/setup",{answers,finish},newcomer.cookie);
   assert.equal((await setup({service:["Delivery"],tables:4})).data.setup.answers.tables,4,"A step saves on its own");
   assert.equal((await setup({},true)).status,400,"Cannot finish with questions open");

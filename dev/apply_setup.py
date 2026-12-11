@@ -1,4 +1,4 @@
-"""Sets up the photography or restaurant test site from one customer's saved setup answers. Safe to run again.
+"""Sets up a test site from one customer's saved setup answers. Safe to run again.
 
 python3 dev/apply_setup.py "Bright Frame"      (business name or owner email)
 
@@ -38,7 +38,7 @@ def find_account(wanted: str) -> tuple[str, dict]:
 def ready_customer(wanted: str) -> dict:
     """The business with this name or owner email, if it has a test template and finished setup."""
     org = find_account(wanted)[1]
-    if org["school"]["type"] not in ("Photography", "Restaurant", "Personal brand", "Musicians and freelancers"):
+    if org["school"]["type"] not in ("Creative services", "Food and drink", "Personal brand", "Musicians and freelancers"):
         sys.exit(f"There is no test setup for the {org['school']['type']} template.")
     if not (org.get("setup") or {}).get("completedAt"):
         sys.exit("This business has not finished the setup questions.")

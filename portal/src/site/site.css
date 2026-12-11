@@ -122,14 +122,14 @@
 .mk-template-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px}
 .mk-template{display:flex;flex-direction:column;border-radius:18px;padding:40px;background:var(--laurel);transition:transform .18s}
 .mk-template:hover{transform:translateY(-4px)}
-.mk-template.restaurants{background:#fff;border:1px solid var(--clay)}
+.mk-template.food-and-drink{background:#fff;border:1px solid var(--clay)}
 .mk-template.personal-brand{background:#efe7d4}
 .mk-template span{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-bottom:56px}
 .mk-template h2{font-size:34px}
 .mk-template p{flex:1}
 .mk-template b{display:flex;gap:8px;align-items:center;font-size:14px}
-.mk-template.photography h2,.mk-template.photography b{color:#f8f6f0}
-.mk-template.photography p{color:#c7cec9}
+.mk-template.creative-services h2,.mk-template.creative-services b{color:#f8f6f0}
+.mk-template.creative-services p{color:#c7cec9}
 .mk-later{margin-top:56px;text-align:center}
 .mk-later div{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
 .mk-later span{border:1px dashed #c9c5b8;border-radius:99px;padding:9px 16px;font-size:13px;color:var(--muted)}
@@ -230,7 +230,7 @@ footer.mk-foot{display:block;background:var(--deep);padding:68px 0 34px;margin:0
 .mk-tags{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:18px 24px 0}
 .mk-tags span,.mk-tags em{font-style:normal;font-size:12px;font-weight:600;border-radius:99px;padding:4px 11px;background:#efe7d4;color:#183f35}
 .mk-template .mk-tags{padding:0 0 22px}
-.mk-template.photography .mk-tags em{background:rgba(248,246,240,.14);color:#f8f6f0}
+.mk-template.creative-services .mk-tags em{background:rgba(248,246,240,.14);color:#f8f6f0}
 .mk-tagbar{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-bottom:30px}
 .mk-tagbar button{padding:8px 16px;border-radius:99px;border:1px solid var(--clay);background:#fff;color:var(--ink);font-weight:600;font-size:13px;cursor:pointer}
 .mk-tagbar button[aria-pressed="true"]{background:var(--laurel);border-color:var(--laurel);color:#fff}

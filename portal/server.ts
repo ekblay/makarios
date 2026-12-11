@@ -21,7 +21,7 @@ const hash = (password:string,email:string) => scryptSync(password,email.toLower
 // Proposed prices in GHS a month. Business stays first: it is the default for sign-up and the plan the admin screen edits.
 const planCatalogue=[
   {id:"business",name:"Business",price:499,trialDays:14,active:true,storageGb:25,summary:"For a business with staff.",includes:["Everything in Solo","Access for your team","Setup help","Training"]},
-  {id:"solo",name:"Solo",price:299,trialDays:14,active:true,storageGb:10,summary:"For running the business yourself.",includes:["Your photography or restaurant template","A business website","Quotes, invoices and payments","One user"]},
+  {id:"solo",name:"Solo",price:299,trialDays:14,active:true,storageGb:10,summary:"For running the business yourself.",includes:["A template for your kind of business","A business website","Quotes, invoices and payments","One user"]},
   {id:"website",name:"Website",price:99,trialDays:14,active:true,storageGb:2,summary:"For getting found online.",includes:["A business website","An enquiry form","Looks right on phones","One user"]}
 ];
 // Proposed prices in GHS. Offered inside the customer portal, only to the plans listed.
@@ -34,7 +34,7 @@ const addOnCatalogue=[
   {id:"social",name:"Instagram and Messenger",description:"Bring Instagram and Facebook Messenger messages into your inbox, beside WhatsApp and email.",price:120,billing:"month",needsSetup:true,max:1,plans:["solo","business"]}
 ];
 const schoolData = (name="Ama Studio",owner="Ama Mensah",plan=planCatalogue[1],sample=true) => ({
-  school:{name,country:"Ghana",countryCode:"GH",currency:"GHS",city:"Accra",students:sample?426:0,type:"Photography",plan:plan.name,planId:plan.id,monthlyPrice:plan.price,trialEnds:new Date(Date.now()+plan.trialDays*86400000).toISOString().slice(0,10),domain:"Not connected",workspace:"Preparing",workspaceStatus:"ACTIVE",accountStatus:"ACTIVE",subscriptionStatus:"TRIAL",dataMode:sample?"SAMPLE":"LIVE",metrics:sample?{feesCollected:82,feesAmount:24850,applications:34,parentRequests:5}:{feesCollected:0,feesAmount:0,applications:0,parentRequests:0}},
+  school:{name,country:"Ghana",countryCode:"GH",currency:"GHS",city:"Accra",students:sample?426:0,type:"Creative services",plan:plan.name,planId:plan.id,monthlyPrice:plan.price,trialEnds:new Date(Date.now()+plan.trialDays*86400000).toISOString().slice(0,10),domain:"Not connected",workspace:"Preparing",workspaceStatus:"ACTIVE",accountStatus:"ACTIVE",subscriptionStatus:"TRIAL",dataMode:sample?"SAMPLE":"LIVE",metrics:sample?{feesCollected:82,feesAmount:24850,applications:34,parentRequests:5}:{feesCollected:0,feesAmount:0,applications:0,parentRequests:0}},
   provisioning:{status:"IN_PROGRESS",progress:38,message:"Creating your workspace"},
   notifications:[{id:1,title:"Welcome to Makarios",body:"Your free trial is ready.",time:"Today"}],
   team:[{id:1,name:owner,email:"ama@amastudio.test",role:"Owner",status:"Active"}],
@@ -47,7 +47,7 @@ const demoUsers:any={
   };
 const initial:any = {
   users:demoMode?demoUsers:{},
-  orgs:demoMode?{crestfield:schoolData(),rising:{...schoolData("Kofi Kitchen","Kofi Asare"),school:{...schoolData("Kofi Kitchen","Kofi Asare").school,city:"Kumasi",students:312,type:"Restaurant"},provisioning:{status:"FAILED",progress:62,message:"Workspace setup needs attention",error:"External development provider timed out during site configuration"}}}:{},
+  orgs:demoMode?{crestfield:schoolData(),rising:{...schoolData("Kofi Kitchen","Kofi Asare"),school:{...schoolData("Kofi Kitchen","Kofi Asare").school,city:"Kumasi",students:312,type:"Food and drink"},provisioning:{status:"FAILED",progress:62,message:"Workspace setup needs attention",error:"External development provider timed out during site configuration"}}}:{},
   config:{countries:[{code:"GH",name:"Ghana",currency:"GHS",gateway:"DEVELOPMENT",active:true}],plans:planCatalogue,addOns:addOnCatalogue,blueprints:[{id:"school-gh",name:"Ghana School",vertical:"School",version:1,status:"PUBLISHED"}],features:{payments:"development",provisioning:"development",domains:"development",notifications:"development"}},
   paymentEvents:[{id:1,school:"Ama Studio",amount:299,status:"PENDING",provider:"Development",time:"Today"}],
   globalAudit:[{id:1,action:"Demo environment created",actor:"System",time:"Today, 08:30"}]
@@ -60,6 +60,13 @@ if (!db.prepare("SELECT id FROM app_state WHERE id=1").get()) db.prepare("INSERT
 const read = () => JSON.parse((db.prepare("SELECT data FROM app_state WHERE id=1").get() as {data:string}).data);
 const write = (s:any) => db.prepare("UPDATE app_state SET data=? WHERE id=1").run(JSON.stringify(s));
 const migrated=read();
+// templates were renamed from trades to descriptions
+const renamed:any={Photography:"Creative services",Restaurant:"Food and drink"};
+for(const org of Object.values(migrated.orgs) as any[]){
+  const was=org.school.type;org.school.type=renamed[was]||was;
+  // "What do you photograph?" became "What do you do?", so earlier answers carry over as photography
+  if(was==="Photography"&&org.setup?.answers){org.setup.answers.craft??=["Photography"];delete org.setup.answers.shoots}
+}
 migrated.config??=initial.config;
 if(!migrated.config.addOns){migrated.config.plans=initial.config.plans;migrated.config.addOns=initial.config.addOns}
 for(const addOn of addOnCatalogue)if(!migrated.config.addOns.some((a:any)=>a.id===addOn.id))migrated.config.addOns.push(addOn);
@@ -123,7 +130,7 @@ app.post("/api/onboarding",(req,res)=>{
 // Sites are created by the script in dev/, in the Docker containers on this machine, so only in development.
 const canBuildSites=process.env.NODE_ENV!=="production";
 const siteScript=process.env.SITE_SCRIPT||path.resolve(here,"../dev/create_site.py");
-const siteTemplates=["Photography","Restaurant","Personal brand","Musicians and freelancers"];
+const siteTemplates=["Creative services","Food and drink","Personal brand","Musicians and freelancers"];
 let building=false; // one at a time: creating a site is heavy
 /** A site name from the business name that no other business or shared test site holds. */
 const siteName=(store:any,orgId:string)=>{

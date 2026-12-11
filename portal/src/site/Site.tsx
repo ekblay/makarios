@@ -284,7 +284,7 @@ export function About() {
         <div className="mk-wrap narrow mk-prose">
           <p>A good business should not be held back because its owner does not know how to build a website, set up a system for enquiries, follow up automatically or keep proper records.</p>
           <p>Makarios makes those things ready to use. We make the sensible decisions for each kind of business, so you can spend your time on the work your customers pay you for.</p>
-          <p>We are starting in Ghana, with photographers, restaurants, speakers and musicians.</p>
+          <p>We are starting in Ghana, with creatives, food and drink businesses, speakers and musicians.</p>
         </div>
       </section>
       <FinalCta />

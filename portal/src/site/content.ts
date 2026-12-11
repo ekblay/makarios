@@ -4,10 +4,10 @@ import { Calendar, ChefHat, CreditCard, Globe, Inbox, LayoutGrid, Package, Recei
 /** Tags say who a template suits and what it switches on. A business finds its template by them, not by trade. */
 export const templates = [
   {
-    slug: "photography",
-    tags: ["Photography","Bookings","Deposits","Website"],
-    name: "Photography",
-    signupType: "Photography",
+    slug: "creative-services",
+    tags: ["Photographers","Videographers","Designers","Makeup artists","Decorators","Bookings","Deposits","Website"],
+    name: "Creative services",
+    signupType: "Creative services",
     headline: "Turn more enquiries into confirmed bookings.",
     summary: "For photographers whose clients arrive through Instagram, WhatsApp and referrals.",
     journey: ["Enquiry", "Quote", "Deposit", "Booking", "Shoot", "Balance", "Review"],
@@ -55,12 +55,12 @@ export const templates = [
     questions: ["What do you do?", "What are your rates?", "Where do people reach you?"],
   },
   {
-    slug: "restaurants",
-    tags: ["Restaurants","Cafes","Orders","Kitchen","Stock"],
-    name: "Restaurant",
-    signupType: "Restaurant",
+    slug: "food-and-drink",
+    tags: ["Restaurants","Cafes","Bars","Takeaway","Orders","Kitchen","Stock"],
+    name: "Food and drink",
+    signupType: "Food and drink",
     headline: "Keep orders, kitchen and cash in step.",
-    summary: "For restaurants and eateries that serve at tables or over the counter.",
+    summary: "For restaurants, cafes, bars and takeaways that serve at tables or over the counter.",
     journey: ["Order", "Kitchen", "Serve", "Bill", "Payment", "Stock", "Day close"],
     setUp: [
       "Your tables and menu",
@@ -73,7 +73,7 @@ export const templates = [
   },
 ];
 
-export const laterTemplates = ["Hotels and hospitality", "Videography", "Catering", "Decoration", "Makeup", "Event planning", "Cakes and pastry", "Venues"];
+export const laterTemplates = ["Hotels and hospitality", "Catering", "Cakes and pastry", "Venues"];
 
 export const capabilities = [
   { icon: Globe, title: "A website of your own", copy: "Show your work, your menu or your packages, and let people reach you from one address." },
@@ -89,7 +89,7 @@ export const capabilities = [
 
 export const faqs = [
   ["Do I need to be technical?", "No. You pick a template and answer a few questions about your business. We set up the rest."],
-  ["My business is not listed yet.", "We are starting with photography, restaurants, personal brands, and musicians and freelancers, and will add other trades after those work well."],
+  ["My business is not listed yet.", "Check the tags on each template. If your work takes bookings, serves food and drink, or is you as a brand, one of them fits. If nothing does, tell us, and we will add it."],
   ["Do I have to use the website?", "No. The website is optional. The rest of your workspace works without it."],
   ["Where does my customers' money go?", "To your own Paystack account. What you pay for Makarios is billed separately."],
 ];

@@ -16,6 +16,7 @@
 | 2026-12-11 | Personal brand is the third template. Built on a test site with an Engagement record and its own questions. Engagements are a custom record created by the site setup for now, not yet a Makarios app. |
 | 2026-12-11 | `apps/makarios_core` exists, holding what every site needs whatever the template. For now it only stores WhatsApp senders with a leading plus. Server scripts stay off. |
 | 2026-12-11 | Musicians and freelancers is the fourth template, on the same engine as personal brand. Templates carry tags and the Templates page filters by them. Stored template names are unchanged. |
+| 2026-12-11 | Templates are named for what the business does, not the trade: Photography is now Creative services, Restaurant is now Food and drink. Hard rename with no alias, since nothing is live. Existing records and old answers were migrated. |
 
 ## Open
 

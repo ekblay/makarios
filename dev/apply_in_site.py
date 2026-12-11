@@ -139,14 +139,14 @@ def tables(count: int, branch: str) -> None:
     print(f"  tables in use: {count}")
 
 
-def photography(answers: dict, business: str, company: str, abbr: str) -> set:
+def creative_services(answers: dict, business: str, company: str, abbr: str) -> set:
     packages(answers.get("packages") or [])
     payment_options(answers.get("payments") or [], company, abbr)
     deposit(answers.get("deposit"), company)
     return {"packages", "payments", "deposit"}
 
 
-def restaurant(answers: dict, business: str, company: str, abbr: str) -> set:
+def food_and_drink(answers: dict, business: str, company: str, abbr: str) -> set:
     profile = frappe.get_doc("POS Profile", frappe.get_all("POS Profile", {"company": company}, pluck="name")[0])
     menu(answers.get("menu") or [], business, profile.branch, profile)
     if answers.get("tables") not in (None, ""):
@@ -186,7 +186,7 @@ def engagements(answers: dict, business: str, company: str, abbr: str) -> set:
 
 
 # the template a customer chose, the shared test site for it (none for newer templates) and what applies the answers
-TEMPLATES = {"Photography": ("photo.localhost", photography), "Restaurant": ("restaurant.localhost", restaurant),
+TEMPLATES = {"Creative services": ("photo.localhost", creative_services), "Food and drink": ("restaurant.localhost", food_and_drink),
              "Personal brand": ("", engagements), "Musicians and freelancers": ("", engagements)}
 
 
