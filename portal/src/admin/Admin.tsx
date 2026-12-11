@@ -4,6 +4,8 @@ import { Activity, CreditCard, Inbox, LayoutDashboard, LogOut, Settings, Tags, U
 import { Link, NavLink, Navigate, Route, Routes, useParams } from "react-router-dom";
 import { monthlyTotal } from "../portal/AddOns";
 import { Mark } from "../site/Mark";
+import { describeAnswer } from "../onboarding/Setup";
+import { isAnswered, stepsFor } from "../onboarding/questions";
 
 /** Sends one change to the server and refreshes the screen; rejects with the server's message. */
 type Send = (url: string, body: unknown) => Promise<void>;
@@ -65,7 +67,7 @@ function Overview({ state }: { state: any }) {
   const requests = openRequests(schools, config);
   const attention = [
     ...schools.filter((c: any) => c.accountStatus === "SUSPENDED").map((c: any) => ({ c, text: "Account is suspended" })),
-    ...schools.filter((c: any) => c.provisioning.status !== "READY").map((c: any) => ({ c, text: "Site is not ready" })),
+    ...schools.filter((c: any) => c.provisioning.status !== "READY").map((c: any) => ({ c, text: c.setup?.completedAt ? "Ready for site setup" : "Setup questions not finished" })),
     ...requests.map(({ customer, addOn }) => ({ c: customer, text: `Asked for ${addOn.name.toLowerCase()}` })),
     ...support.filter((t: any) => t.status !== "Closed").map((t: any) => ({ c: schools.find((c: any) => c.id === t.orgId), text: `Support: ${t.subject}` })),
   ];
@@ -205,6 +207,15 @@ function Customer({ state, send }: { state: any; send: Send }) {
           {customer.notes.map((n: any) => <div className="ad-entry" key={n.id}><p>{n.text}</p><small>{n.author} · {when(n.time)}</small></div>)}
         </section>
       </div>
+      <section className="ad-card">
+        <h2>Setup answers</h2>
+        <p className="ad-hint">{customer.setup?.completedAt ? `Completed ${when(customer.setup.completedAt)}` : "Not finished yet."}</p>
+        <dl>
+          {stepsFor(customer.type, customer.planId).flatMap(s => s.questions).filter(q => isAnswered(customer.setup?.answers[q.id])).map(q => (
+            <div key={q.id}><dt>{q.label}</dt><dd>{describeAnswer(q, customer.setup.answers[q.id], customer.currency)}</dd></div>
+          ))}
+        </dl>
+      </section>
       <section className="ad-card">
         <h2>History</h2>
         {customer.audit.map((a: any) => <div className="ad-row" key={a.id}><b>{a.action}</b><span>{a.actor} · {when(a.time)}</span></div>)}

@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHmac, scryptSync, timingSafeEqual } from "node:crypto";
 import { developmentServices } from "./src/services";
+import { cleanAnswer, isAnswered, stepsFor } from "./src/onboarding/questions";
 
 const app = express();
 const db = new Database(process.env.DB_PATH||"makarios.db");
@@ -78,7 +79,7 @@ const session = (req:any) => {
 };
 const view = (store:any,email:string) => {
   const user=store.users[email]; const data=user.orgId?store.orgs[user.orgId]:(Object.values(store.orgs)[0]||{school:{},provisioning:{},notifications:[],team:[],support:[],integrations:[],training:[],audit:[]});
-  const admin=user.role==="ADMIN"?{schools:Object.entries(store.orgs).map(([id,value]:any)=>({id,...value.school,provisioning:value.provisioning,addOns:value.addOns||{},notes:value.notes||[],audit:value.audit||[],owner:value.team?.[0]?.name,users:value.team?.length||1})),config:store.config,paymentEvents:store.paymentEvents,globalAudit:store.globalAudit,support:Object.entries(store.orgs).flatMap(([orgId,value]:any)=>value.support.map((ticket:any)=>({...ticket,orgId,school:value.school.name})))}:undefined;
+  const admin=user.role==="ADMIN"?{schools:Object.entries(store.orgs).map(([id,value]:any)=>({id,...value.school,provisioning:value.provisioning,addOns:value.addOns||{},setup:value.setup,notes:value.notes||[],audit:value.audit||[],owner:value.team?.[0]?.name,users:value.team?.length||1})),config:store.config,paymentEvents:store.paymentEvents,globalAudit:store.globalAudit,support:Object.entries(store.orgs).flatMap(([orgId,value]:any)=>value.support.map((ticket:any)=>({...ticket,orgId,school:value.school.name})))}:undefined;
   return {...data,session:{name:user.name,email:user.email,role:user.role},catalog:store.config,admin};
 };
 const requireUser=(req:any,res:any,next:any)=>{
@@ -101,12 +102,12 @@ app.post("/api/login",(req,res)=>{
 });
 app.post("/api/logout",(_req,res)=>{res.setHeader("Set-Cookie","mk_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0");res.json({ok:true})});
 app.post("/api/onboarding",(req,res)=>{
-  const {owner,email,school,city,students,type,password,planId}=req.body,mail=String(email||"").toLowerCase();
-  if(!text(owner)||!validEmail(mail)||!text(school)||!text(city)||!text(type)||!Number.isInteger(Number(students))||Number(students)<1||Number(students)>100000||!text(password,8,100))return res.status(400).json({error:"Please complete every field with valid information"});
+  const {owner,email,school,city,type,password,planId}=req.body,mail=String(email||"").toLowerCase();
+  if(!text(owner)||!validEmail(mail)||!text(school)||!text(city)||!text(type)||!text(password,8,100))return res.status(400).json({error:"Please complete every field with valid information"});
   const s=read();if(s.users[mail])return res.status(409).json({error:"An account with this email already exists"});
   const chosen=s.config.plans.find((p:any)=>p.active&&p.id===planId);
   if(planId&&!chosen)return res.status(400).json({error:"Choose an available plan"});
-  const plan=chosen||s.config.plans.find((p:any)=>p.active)||s.config.plans[0],orgId=`org_${Date.now()}`,data=schoolData(school.trim(),owner.trim(),plan,false);data.school.city=city.trim();data.school.students=Number(students);data.school.type=type;data.team[0].email=mail;
+  const plan=chosen||s.config.plans.find((p:any)=>p.active)||s.config.plans[0],orgId=`org_${Date.now()}`,data=schoolData(school.trim(),owner.trim(),plan,false);data.school.city=city.trim();data.school.students=0;data.school.type=type;data.team[0].email=mail;
   s.users[mail]={name:owner.trim(),email:mail,role:"OWNER",passwordHash:hash(password,mail),orgId};s.orgs[orgId]=data;write(s);
   res.setHeader("Set-Cookie",`mk_session=${sign(mail)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400${process.env.NODE_ENV==="production"?"; Secure":""}`);res.status(201).json(view(s,mail));
 });
@@ -189,6 +190,26 @@ app.post("/api/team",requireUser,(req:any,res)=>{
   const planId=s.orgs[user.orgId].school.planId;
   if(["solo","website"].includes(planId)&&!s.orgs[user.orgId].addOns?.team)return res.status(403).json({error:"Your plan is for one user. Add team access to invite people."});
   s.orgs[user.orgId].team.push({id:Date.now(),name:req.body.name.trim(),email:req.body.email.toLowerCase(),role:"Administrator",status:"Invited"});write(s);res.json(view(s,req.email));
+});
+app.post("/api/setup",requireUser,(req:any,res)=>{
+  const s=read(),user=s.users[req.email];if(user.role!=="OWNER"||!user.orgId)return res.status(403).json({error:"Business owner access required"});
+  const org=s.orgs[user.orgId],questions=stepsFor(org.school.type,org.school.planId).flatMap(step=>step.questions),{answers,finish}=req.body;
+  if(!answers||typeof answers!=="object"||Array.isArray(answers))return res.status(400).json({error:"Nothing to save"});
+  const next={...org.setup?.answers};
+  for(const [id,value] of Object.entries(answers)){
+    const question=questions.find(q=>q.id===id);if(!question)return res.status(400).json({error:"Unknown question"});
+    const clean=cleanAnswer(question,value);if(clean===undefined)return res.status(400).json({error:`Check your answer to: ${question.label}${question.type==="priceList"?" Each row needs a name and a price.":""}`});
+    next[id]=clean;
+  }
+  const missing=questions.find(q=>!q.optional&&!isAnswered(next[q.id]));
+  // a finished questionnaire stays complete, so edits cannot blank a required answer
+  if((finish||org.setup?.completedAt)&&missing)return res.status(400).json({error:`Please answer: ${missing.label}`});
+  const completedAt=org.setup?.completedAt||(finish?new Date().toISOString():undefined);
+  if(completedAt&&!org.setup?.completedAt){
+    const entry={id:Date.now(),action:"Setup questions completed",actor:user.name,time:completedAt,orgId:user.orgId,school:org.school.name};
+    org.audit.unshift(entry);s.globalAudit.unshift(entry);
+  }
+  org.setup={answers:next,completedAt};write(s);res.json(view(s,req.email));
 });
 app.post("/api/addons",requireUser,(req:any,res)=>{
   const s=read(),user=s.users[req.email];if(user.role!=="OWNER"||!user.orgId)return res.status(403).json({error:"Business owner access required"});

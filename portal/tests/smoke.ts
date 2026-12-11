@@ -106,6 +106,21 @@ try{
   assert.equal(found(solo.data,sika.id).monthlyPrice,299,"Existing customers keep their price");
   assert.equal((await call("/api/admin/config",{planId:"solo",price:-1},admin.cookie)).status,400);
 
+  const newcomer=await call("/api/onboarding",{owner:"Efua Owusu",email:"efua@chop.test",school:"Efua Chop Bar",city:"Accra",students:1,type:"Restaurant",password:"a-long-password",planId:"solo"});
+  const setup=(answers:any,finish=false)=>call("/api/setup",{answers,finish},newcomer.cookie);
+  assert.equal((await setup({service:["Delivery"],tables:4})).data.setup.answers.tables,4,"A step saves on its own");
+  assert.equal((await setup({},true)).status,400,"Cannot finish with questions open");
+  assert.equal((await setup({shoots:["Weddings"]})).status,400,"Another template's question is refused");
+  assert.equal((await setup({service:["Drive-through"]})).status,400,"Only listed options");
+  assert.equal((await setup({tables:-1})).status,400);
+  assert.equal((await setup({menu:[{name:"Jollof",price:0}]})).status,400,"A dish needs a price");
+  const finished=await setup({menu:[{name:"Jollof",price:"45"},{name:"",price:""}],kitchen:"Printed tickets",payments:["Cash"],stock:"Yes",website:"Not now"},true);
+  assert.ok(finished.data.setup.completedAt);
+  assert.deepEqual(finished.data.setup.answers.menu,[{name:"Jollof",price:45}],"Blank rows are dropped");
+  assert.equal((await setup({kitchen:""})).status,400,"A finished setup cannot lose a required answer");
+  const seen=(await call("/api/state",undefined,admin.cookie)).data.admin.schools.find((x:any)=>x.name==="Efua Chop Bar");
+  assert.equal(seen.setup.answers.stock,"Yes","Staff can read the answers");
+
   console.log("Makarios behavioral checks passed");
 }finally{
   server.kill("SIGTERM");
