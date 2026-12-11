@@ -14,6 +14,7 @@
 | 2026-12-11 | Instagram and Messenger are an add-on, not part of any plan: GHS 120 a month, Solo and Business only. The price is a proposal. Staff connect the accounts, so it also appears as a request. |
 | 2026-12-11 | The home page trust line says "Value for money" instead of "Priced in cedis". |
 | 2026-12-11 | Personal brand is the third template. Built on a test site with an Engagement record and its own questions. Engagements are a custom record created by the site setup for now, not yet a Makarios app. |
+| 2026-12-11 | `apps/makarios_core` exists, holding what every site needs whatever the template. For now it only stores WhatsApp senders with a leading plus. Server scripts stay off. |
 
 ## Open
 

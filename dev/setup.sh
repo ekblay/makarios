@@ -30,6 +30,7 @@ get crm             https://github.com/frappe/crm                  v16.8.0
 get builder         https://github.com/frappe/builder              v1.40.1
 get ury             https://github.com/ury-erp/ury                 version-16
 get frappe_paystack https://github.com/mymi14s/frappe_paystack     version-16
+get frappe_whatsapp https://github.com/shridarpatil/frappe_whatsapp    master
 
 echo "== installed app commits"
 for a in apps/*; do echo "$(basename "$a") $(git -C "$a" rev-parse HEAD)"; done

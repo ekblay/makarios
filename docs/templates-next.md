@@ -4,7 +4,12 @@ Proposals, not yet built. Photography and restaurants stay first; see `build-pla
 
 ## 1. Personal brand: speakers, pastors, public figures
 
-**Built on a test site, except WhatsApp.** Engagement record, calendar, pipeline, an Itinerary page, deposits, payments and conversation sources work. WhatsApp waits on installing the Frappe WhatsApp app. See the section below the table.
+**Built and tried on a test site.** Engagement record, calendar, pipeline, an Itinerary page, deposits, payments, conversation sources, and WhatsApp.
+
+WhatsApp: the Frappe WhatsApp app (version 1.0.12, branch `master`, claims support for Frappe 14 to 17) installs on version 16 and the CRM recognises it. Two facts from trying it:
+- Meta sends a sender's number as digits only, and the CRM can only match a number written with a leading plus. Without help, a message never lands beside its enquiry. `apps/makarios_core` fixes it with a small hook, and a message from `233244000111` now attaches to the lead whose mobile is `+233244000111`. This is the first thing in our own app.
+- Nothing is sent or received until the customer gives us their WhatsApp Business account details from Meta. I tested with a stand-in account and a made-up message, not Meta's servers. Receiving needs a public address for Meta's webhook, which a laptop does not have.
+- A server script would have been simpler, but turning those on is a bench-wide setting and every owner is a System Manager on their own site, so it was not worth the risk.
 
 What they need, in the order they said it: an itinerary, a website, and one place where conversations from WhatsApp and elsewhere land.
 

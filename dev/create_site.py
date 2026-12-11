@@ -9,14 +9,35 @@ finishes anything that was left and reapplies the answers. It takes a few minute
 import re
 import subprocess
 import sys
+import time
+from pathlib import Path
 
-from apply_setup import apply, encode, find_account, in_bench, load_state, ready_customer
+from apply_setup import ROOT, apply, encode, find_account, in_bench, load_state, ready_customer
 
 APPS = {
     "Photography": ["erpnext", "payments", "frappe_paystack", "crm", "builder"],
     "Restaurant": ["erpnext", "payments", "frappe_paystack", "ury", "builder"],
-    "Personal brand": ["erpnext", "payments", "frappe_paystack", "crm", "builder"],
+    "Personal brand": ["erpnext", "payments", "frappe_paystack", "crm", "builder", "frappe_whatsapp", "makarios_core"],
 }
+
+
+COMPOSE = ["docker", "compose", "-f", str(ROOT / "dev" / "docker-compose.yml")]
+
+
+def makarios_core() -> None:
+    """Puts our own app into the bench, since the containers cannot see this repository."""
+    subprocess.run([*COMPOSE, "cp", str(ROOT / "apps" / "makarios_core"), "bench:/workspace/frappe-bench/apps/"], check=True)
+    try:
+        in_bench("grep -qx makarios_core sites/apps.txt")
+    except subprocess.CalledProcessError:
+        # the list may end without a newline, and appending to that glues the names together
+        in_bench("./env/bin/pip install -q -e apps/makarios_core && printf '\\nmakarios_core\\n' >> sites/apps.txt && sed -i '/^$/d' sites/apps.txt")
+        # the running web, worker and scheduler processes only learn of a new app when they start
+        subprocess.run([*COMPOSE, "restart", "bench"], check=True)
+        for _ in range(60):
+            if subprocess.run(["curl", "-s", "-o", "/dev/null", "http://localhost:8000"], check=False).returncode == 0:
+                break
+            time.sleep(2)
 
 
 def slug_of(name: str) -> str:
@@ -47,6 +68,8 @@ def main() -> None:
     print(f"Creating {site}")
     step = "creating the site"
     try:
+        if "makarios_core" in APPS[template]:
+            makarios_core()
         # throwaway local test passwords, the same as the other test sites (see setup.sh)
         in_bench(f"[ -d sites/{site} ] || bench new-site {site} --mariadb-root-password 123 --admin-password admin --mariadb-user-host-login-scope='%'")
         step = "installing the apps"
