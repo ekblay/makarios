@@ -11,7 +11,7 @@ GHANA_TAXES = [("VAT", 15), ("NHIL", 2.5), ("GETFund", 2.5)]
 
 PACKAGES = [("Portrait Session", 600), ("Event Coverage (half day)", 1800), ("Wedding Package", 6500)]
 
-LEADS = [("Efua", "Wedding, from Instagram"), ("Kwame", "Corporate shoot, referral"), ("Abena", "Engagement, website")]
+LEADS = [("Efua", "Mensah"), ("Kwame", "Owusu"), ("Abena", "Asante")]
 
 
 def get_or_insert(doctype, filters, values):
@@ -42,8 +42,10 @@ def photography():
     for name, price in PACKAGES:
         get_or_insert("Item", {"item_code": name}, {"item_group": "Services", "stock_uom": "Nos", "is_stock_item": 0})
         get_or_insert("Item Price", {"item_code": name, "price_list": "Standard Selling"}, {"price_list_rate": price})
-    for first_name, note in LEADS:
-        get_or_insert("CRM Lead", {"first_name": first_name}, {"last_name": note})
+    for first_name, last_name in LEADS:
+        lead = frappe.get_doc("CRM Lead", get_or_insert("CRM Lead", {"first_name": first_name}, {}))
+        lead.last_name = last_name
+        lead.save()
 
 
 def restaurant():
