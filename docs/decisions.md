@@ -18,6 +18,7 @@
 | 2026-12-11 | Musicians and freelancers is the fourth template, on the same engine as personal brand. Templates carry tags and the Templates page filters by them. Stored template names are unchanged. |
 | 2026-12-11 | Templates are named for what the business does, not the trade: Photography is now Creative services, Restaurant is now Food and drink. Hard rename with no alias, since nothing is live. Existing records and old answers were migrated. |
 | 2026-12-11 | The hotel template is called Hotels and stays. Portal side done and marked as being built. Kamra (Apache-2.0, Frappe 16) was downloaded with approval and tried on a made-up guest house: rooms, booking, check-in and the public booking page work. Then built in makarios_core: a Ghana pack (Mobile Money, 20% default VAT and levies, pending an accountant) and a Paystack deposit link, tested in test mode only. Still marked as being built. |
+| 2026-12-11 | Domains: for now customers buy and own their domain at any third-party registrar, and we do the DNS pointing and HTTPS by hand. No domain purchase or self-service connect step is being built yet. |
 
 ## Open
 
