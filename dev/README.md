@@ -1,0 +1,55 @@
+# Local test environment
+
+Two throwaway Frappe 16 sites in containers. Every password here is a local test value.
+
+## First build
+
+```bash
+colima start makarios --cpu 6 --memory 8 --disk 80
+```
+
+```bash
+docker compose -f dev/docker-compose.yml up -d
+```
+
+```bash
+docker compose -f dev/docker-compose.yml exec -T bench bash -ls < dev/setup.sh
+```
+
+```bash
+docker compose -f dev/docker-compose.yml exec -T bench bash -ls < dev/wizard.sh
+```
+
+```bash
+docker compose -f dev/docker-compose.yml exec -T bench bash -lc 'cd /workspace/frappe-bench && bench --site restaurant.localhost execute frappe.client.insert --kwargs "{\"doc\":{\"doctype\":\"Branch\",\"branch\":\"Kofi Kitchen\",\"user\":[{\"user\":\"owner@restaurant.localhost.test\"}]}}" && bench --site restaurant.localhost seed-demo-data'
+```
+
+```bash
+docker compose -f dev/docker-compose.yml exec -T bench bash -lc 'cd /workspace/frappe-bench/sites && ../env/bin/python -' < dev/seed.py
+```
+
+```bash
+docker compose -f dev/docker-compose.yml restart bench
+```
+
+## Use
+
+- Photography: http://photo.localhost:8000 (leads at `/crm`)
+- Restaurant: http://restaurant.localhost:8000 (back office at `/ury`, order screen at `/pos`)
+- Log in as `Administrator` with the `--admin-password` value in `setup.sh`.
+
+## Stop, start, remove
+
+```bash
+colima stop makarios
+```
+
+```bash
+colima start makarios && docker compose -f dev/docker-compose.yml up -d
+```
+
+This deletes the machine and every test site in it:
+
+```bash
+colima delete makarios
+```

@@ -13,8 +13,8 @@ In order, highest first:
 ## Current state
 
 - `portal/` is a prototype: React 19, Vite, Express 5, SQLite. All state is one JSON row. Payments, domains, notifications and provisioning are simulated.
-- `apps/` is empty. No bench has been set up and no Frappe code has been written.
-- Next step is step 0 of the build plan, the compatibility test.
+- `apps/` is empty. No Frappe code of ours exists yet.
+- `dev/` builds two test sites. Step 0 is partly done: see `docs/step-0/results.md`.
 
 Never describe simulated behaviour as working.
 

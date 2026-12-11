@@ -1,0 +1,45 @@
+# Local development only. The passwords here are throwaway values for containers on this machine.
+name: makarios-dev
+
+services:
+  mariadb:
+    image: mariadb:11.8
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-character-set-client-handshake
+    environment:
+      MARIADB_ROOT_PASSWORD: "123"
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      retries: 30
+
+  redis-cache:
+    image: redis:7-alpine
+
+  redis-queue:
+    image: redis:7-alpine
+
+  bench:
+    image: frappe/bench:latest
+    # Serves the sites once setup.sh has built the bench. Restart this container after the first build.
+    command: bash -lc 'if [ -d /workspace/frappe-bench ]; then cd /workspace/frappe-bench && exec bench start; else exec sleep infinity; fi'
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      redis-cache:
+        condition: service_started
+      redis-queue:
+        condition: service_started
+    ports:
+      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - benches:/workspace
+
+volumes:
+  db:
+  benches:
