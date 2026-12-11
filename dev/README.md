@@ -40,7 +40,10 @@ docker compose -f dev/docker-compose.yml restart bench
 
 ## Apply a customer's answers
 
-Sets up the photography site from the answers a business gave in the portal: packages become priced items, payment choices become payment options, and the deposit becomes the payment terms. The site is shared, so this is a test of the setup, not a site per customer.
+Sets up a test site from the answers a business gave in the portal. The site is shared, so this is a test of the setup, not a site per customer.
+
+- Photography: packages become priced items, payment choices become payment options, and the deposit becomes the payment terms.
+- Restaurant: dishes become the menu on the order screen, the table count sets how many tables are in use, and payment choices are offered at the till.
 
 ```bash
 python3 dev/apply_setup.py "Bright Frame"

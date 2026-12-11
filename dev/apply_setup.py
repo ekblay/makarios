@@ -1,8 +1,8 @@
-"""Sets up the photography test site from one customer's saved setup answers. Safe to run again.
+"""Sets up the photography or restaurant test site from one customer's saved setup answers. Safe to run again.
 
 python3 dev/apply_setup.py "Bright Frame"      (business name or owner email)
 
-Reads the portal's development database and changes only the local test site.
+Reads the portal's development database and changes only the local test sites.
 """
 
 import base64
@@ -13,7 +13,6 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SITE = "photo.localhost"
 
 
 def find_customer(wanted: str) -> dict:
@@ -33,14 +32,15 @@ def main() -> None:
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     org = find_customer(sys.argv[1])
-    if org["school"]["type"] != "Photography":
-        sys.exit("Only the photography template can be applied so far.")
+    template = org["school"]["type"]
+    if template not in ("Photography", "Restaurant"):
+        sys.exit(f"There is no test site for the {template} template.")
     setup = org.get("setup") or {}
     if not setup.get("completedAt"):
         sys.exit("This business has not finished the setup questions.")
 
-    payload = base64.b64encode(json.dumps(setup["answers"]).encode()).decode()
-    command = f"cd /workspace/frappe-bench/sites && ../env/bin/python - {SITE} {payload}"
+    payload = base64.b64encode(json.dumps({"business": org["school"]["name"], "answers": setup["answers"]}).encode()).decode()
+    command = f"cd /workspace/frappe-bench/sites && ../env/bin/python - {template} {payload}"
     subprocess.run(
         ["docker", "compose", "-f", str(ROOT / "dev" / "docker-compose.yml"), "exec", "-T", "bench", "bash", "-lc", command],
         input=(ROOT / "dev" / "apply_in_site.py").read_bytes(),
