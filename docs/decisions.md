@@ -11,6 +11,8 @@
 | 2026-12-11 | Add-ons are bought inside the customer portal: extra storage GHS 40 per 10 GB a month, team access GHS 150 a month, setup help GHS 300 once, training GHS 200 once. Confirmed. |
 | 2026-12-11 | The setup questions for photography and restaurants are confirmed. They live in `portal/src/onboarding/questions.ts`. |
 | 2026-12-11 | Next templates, in proposal: personal brand, musicians and freelancers, hotels and hospitality. See `templates-next.md`. |
+| 2026-12-11 | Instagram and Messenger are an add-on, not part of any plan: GHS 120 a month, Solo and Business only. The price is a proposal. Staff connect the accounts, so it also appears as a request. |
+| 2026-12-11 | The home page trust line says "Value for money" instead of "Priced in cedis". |
 
 ## Open
 

@@ -124,7 +124,7 @@ export function Home() {
               <Link className="mk-btn" to="/signup">Start free <ArrowRight /></Link>
               <a className="mk-btn ghost" href="#how">See how it works</a>
             </div>
-            <ul className="mk-trust"><li><Check />Priced in cedis</li><li><Check />Mobile Money</li><li><Check />No card to start</li></ul>
+            <ul className="mk-trust"><li><Check />Value for money</li><li><Check />Mobile Money</li><li><Check />No card to start</li></ul>
           </div>
           <HeroPreview />
         </div>

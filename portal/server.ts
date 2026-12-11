@@ -29,7 +29,9 @@ const addOnCatalogue=[
   {id:"storage",name:"Extra storage",description:"10 GB more for photos and records.",price:40,billing:"month",gb:10,max:20,plans:["website","solo","business"]},
   {id:"team",name:"Team access",description:"Invite people to sign in and do their own work.",price:150,billing:"month",max:1,plans:["solo"]},
   {id:"setup",name:"Setup help",description:"We set up your workspace with you.",price:300,billing:"once",max:1,plans:["website","solo"]},
-  {id:"training",name:"Training session",description:"A guided session on using Makarios.",price:200,billing:"once",max:1,plans:["website","solo"]}
+  {id:"training",name:"Training session",description:"A guided session on using Makarios.",price:200,billing:"once",max:1,plans:["website","solo"]},
+  // billed monthly, but staff have to connect the accounts first, so it also shows up as a request
+  {id:"social",name:"Instagram and Messenger",description:"Bring Instagram and Facebook Messenger messages into your inbox, beside WhatsApp and email.",price:120,billing:"month",needsSetup:true,max:1,plans:["solo","business"]}
 ];
 const schoolData = (name="Ama Studio",owner="Ama Mensah",plan=planCatalogue[1],sample=true) => ({
   school:{name,country:"Ghana",countryCode:"GH",currency:"GHS",city:"Accra",students:sample?426:0,type:"Photography",plan:plan.name,planId:plan.id,monthlyPrice:plan.price,trialEnds:new Date(Date.now()+plan.trialDays*86400000).toISOString().slice(0,10),domain:"Not connected",workspace:"Preparing",workspaceStatus:"ACTIVE",accountStatus:"ACTIVE",subscriptionStatus:"TRIAL",dataMode:sample?"SAMPLE":"LIVE",metrics:sample?{feesCollected:82,feesAmount:24850,applications:34,parentRequests:5}:{feesCollected:0,feesAmount:0,applications:0,parentRequests:0}},
@@ -60,6 +62,7 @@ const write = (s:any) => db.prepare("UPDATE app_state SET data=? WHERE id=1").ru
 const migrated=read();
 migrated.config??=initial.config;
 if(!migrated.config.addOns){migrated.config.plans=initial.config.plans;migrated.config.addOns=initial.config.addOns}
+for(const addOn of addOnCatalogue)if(!migrated.config.addOns.some((a:any)=>a.id===addOn.id))migrated.config.addOns.push(addOn);
 migrated.paymentEvents??=initial.paymentEvents;
 migrated.globalAudit??=initial.globalAudit;
 if(demoMode&&initial.orgs.rising&&!migrated.orgs.rising)migrated.orgs.rising=initial.orgs.rising;
@@ -84,7 +87,7 @@ const session = (req:any) => {
 };
 const view = (store:any,email:string) => {
   const user=store.users[email]; const data=user.orgId?store.orgs[user.orgId]:(Object.values(store.orgs)[0]||{school:{},provisioning:{},notifications:[],team:[],support:[],integrations:[],training:[],audit:[]});
-  const admin=user.role==="ADMIN"?{schools:Object.entries(store.orgs).map(([id,value]:any)=>({id,...value.school,provisioning:value.provisioning,addOns:value.addOns||{},setup:value.setup,notes:value.notes||[],siteError:value.siteError,siteInvite:value.siteInvite,audit:value.audit||[],owner:value.team?.[0]?.name,ownerEmail:value.team?.[0]?.email,users:value.team?.length||1})),canBuildSites,config:store.config,paymentEvents:store.paymentEvents,globalAudit:store.globalAudit,support:Object.entries(store.orgs).flatMap(([orgId,value]:any)=>value.support.map((ticket:any)=>({...ticket,orgId,school:value.school.name})))}:undefined;
+  const admin=user.role==="ADMIN"?{schools:Object.entries(store.orgs).map(([id,value]:any)=>({id,...value.school,provisioning:value.provisioning,addOns:value.addOns||{},addOnsDone:value.addOnsDone||{},setup:value.setup,notes:value.notes||[],siteError:value.siteError,siteInvite:value.siteInvite,audit:value.audit||[],owner:value.team?.[0]?.name,ownerEmail:value.team?.[0]?.email,users:value.team?.length||1})),canBuildSites,config:store.config,paymentEvents:store.paymentEvents,globalAudit:store.globalAudit,support:Object.entries(store.orgs).flatMap(([orgId,value]:any)=>value.support.map((ticket:any)=>({...ticket,orgId,school:value.school.name})))}:undefined;
   const {notes:_notes,siteError:_siteError,siteInvite:_siteInvite,...shared}=data;
   return {...(user.role==="ADMIN"?data:shared),session:{name:user.name,email:user.email,role:user.role},catalog:store.config,admin};
 };
@@ -229,9 +232,10 @@ app.post("/api/admin/action",requireUser,(req:any,res)=>{
       if(!text(value,2,500))return res.status(400).json({error:"Write a note of 2 to 500 characters"});
       org.notes=[{id:Date.now(),text:value.trim(),author:user.name,time:new Date().toISOString()},...(org.notes||[])];
     }else{
-      const addOn=s.config.addOns.find((a:any)=>a.id===value&&a.billing==="once");
-      if(!addOn||!org.addOns?.[addOn.id])return res.status(400).json({error:"That request is not open"});
-      org.addOns[addOn.id]=0;
+      const addOn=s.config.addOns.find((a:any)=>a.id===value&&(a.billing==="once"||a.needsSetup));
+      if(!addOn||!org.addOns?.[addOn.id]||org.addOnsDone?.[addOn.id])return res.status(400).json({error:"That request is not open"});
+      // a monthly add-on stays on the bill once it is connected, a one-off simply ends
+      if(addOn.needsSetup)org.addOnsDone={...org.addOnsDone,[addOn.id]:true};else org.addOns[addOn.id]=0;
     }
   }
   else return res.status(400).json({error:"Unknown action"});
@@ -271,7 +275,7 @@ app.post("/api/addons",requireUser,(req:any,res)=>{
   const org=s.orgs[user.orgId],{id,quantity}=req.body,addOn=s.config.addOns.find((a:any)=>a.id===id);
   if(!addOn||!Number.isInteger(quantity)||quantity<0||quantity>addOn.max)return res.status(400).json({error:"Choose a valid add-on and amount"});
   if(quantity>0&&!addOn.plans.includes(org.school.planId))return res.status(400).json({error:"That add-on is not available on your plan"});
-  org.addOns={...org.addOns,[id]:quantity};
+  org.addOns={...org.addOns,[id]:quantity};if(quantity===0&&org.addOnsDone)delete org.addOnsDone[id];
   org.audit.unshift({id:Date.now(),action:`Add-on ${addOn.name} set to ${quantity}`,actor:user.name,time:"Just now"});write(s);res.json(view(s,req.email));
 });
 app.post("/api/support",requireUser,(req:any,res)=>{

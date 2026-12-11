@@ -13,10 +13,10 @@ What they need, in the order they said it: an itinerary, a website, and one plac
 | Enquiries and conversations | Frappe CRM, where each person becomes a lead with their messages beside them | CRM installed |
 | WhatsApp | The separate Frappe WhatsApp app, which CRM's own code already looks for | To test. Needs the customer's WhatsApp Business account with Meta |
 | Email | CRM's own email | Built in |
-| Instagram and Messenger | Nothing built into Frappe CRM. A third-party app exists (ClefinCode Chat) | Later, and unverified |
+| Instagram and Messenger | Nothing built into Frappe CRM. A third-party app exists (ClefinCode Chat). Sold as an add-on, "Instagram and Messenger", GHS 120 a month (a proposal), on Solo and Business | The add-on is in the portal. Connecting the accounts is still by hand, and the app is unverified |
 | Deposit and fee payments | Mobile Money through Paystack, as in photography | Proven |
 
-Honest limit: "pick up conversations from all those places" is WhatsApp and email first. Instagram and Messenger are a separate piece of work.
+Honest limit: "pick up conversations from all those places" is WhatsApp and email first. Instagram and Messenger are an add-on the customer chooses, and a separate piece of work.
 
 Questions to ask: what they are known as (speaker, pastor, public figure); what they are booked for; fee or free-will offering; deposit; whether they have a manager; which channels people reach them on; whether they have a WhatsApp Business account.
 

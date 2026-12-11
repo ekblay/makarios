@@ -22,7 +22,7 @@ const storageGb = (customer: any, catalog: any) => {
 };
 const openRequests = (customers: any[], catalog: any) =>
   customers.flatMap(customer => catalog.addOns
-    .filter((a: any) => a.billing === "once" && customer.addOns[a.id])
+    .filter((a: any) => (a.billing === "once" || a.needsSetup) && customer.addOns[a.id] && !customer.addOnsDone[a.id])
     .map((addOn: any) => ({ customer, addOn })));
 
 const Badge = ({ value }: { value: string }) => {
@@ -213,8 +213,8 @@ function Customer({ state, send }: { state: any; send: Send }) {
           {extras.map((a: any) => (
             <div className="ad-row" key={a.id}>
               <b>{a.name}{a.gb ? `, ${customer.addOns[a.id] * a.gb} GB` : ""}</b>
-              {a.billing === "once"
-                ? <button className="ad-btn" disabled={busy} onClick={() => act("complete_request", a.id)}>Mark done</button>
+              {a.billing === "once" || (a.needsSetup && !customer.addOnsDone[a.id])
+                ? <button className="ad-btn" disabled={busy} onClick={() => act("complete_request", a.id)}>{a.needsSetup ? "Mark connected" : "Mark done"}</button>
                 : <span>{money(a.price * customer.addOns[a.id])} a month</span>}
             </div>
           ))}

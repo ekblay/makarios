@@ -87,6 +87,7 @@ try{
   await call("/api/addons",{id:"setup",quantity:1},website.cookie);
   await call("/api/addons",{id:"storage",quantity:2},website.cookie);
 
+  assert.equal((await call("/api/addons",{id:"social",quantity:1},website.cookie)).status,400,"Not on the Website plan");
   const moved=found((await act("change_plan",sika.id,"solo")).data,sika.id);
   assert.equal(moved.monthlyPrice,299,"A plan change sets the new price");
   assert.equal(moved.addOns.storage,2,"Storage carries over");
@@ -99,6 +100,10 @@ try{
   assert.equal((await act("complete_request",sika.id,"setup")).status,400,"A request completes once");
   assert.equal((await call("/api/admin/action",{action:"change_plan",id:sika.id,value:"business"},website.cookie)).status,403,"Customers cannot administer");
 
+  const social=await call("/api/addons",{id:"social",quantity:1},website.cookie);
+  assert.equal(social.status,200,"Instagram and Messenger can be added on Solo");
+  assert.equal(found((await act("complete_request",sika.id,"social")).data,sika.id).addOnsDone.social,true,"Connecting it keeps it billed");
+  assert.equal((await act("complete_request",sika.id,"social")).status,400,"It is connected once");
   const priced=await call("/api/admin/config",{addOnId:"storage",price:45},admin.cookie);
   assert.equal(priced.data.admin.config.addOns[0].price,45);
   const solo=await call("/api/admin/config",{planId:"solo",price:320,storageGb:12},admin.cookie);
