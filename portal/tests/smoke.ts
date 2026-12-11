@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+
+const port=3101,dbPath="/tmp/makarios-test.db";
+if(fs.existsSync(dbPath))fs.unlinkSync(dbPath);
+const server=spawn("node",["--import","tsx","server.ts"],{env:{...process.env,PORT:String(port),DB_PATH:dbPath,SESSION_SECRET:"test-secret"},stdio:["ignore","pipe","pipe"]});
+const base=`http://127.0.0.1:${port}`;
+const wait=()=>new Promise<void>((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(new Error("Server did not start")),10000);
+  server.stdout.on("data",data=>{if(String(data).includes("listening")){clearTimeout(timer);resolve()}});
+  server.stderr.on("data",data=>process.stderr.write(data));
+});
+const call=async(path:string,body?:unknown,cookie?:string)=>{
+  const response=await fetch(base+path,{method:body?"POST":"GET",headers:{"content-type":"application/json",...(cookie?{cookie}:{})},body:body?JSON.stringify(body):undefined});
+  return {status:response.status,data:await response.json(),cookie:response.headers.get("set-cookie")?.split(";")[0]};
+};
+
+try{
+  await wait();
+  const anonymous=await call("/api/state");
+  assert.equal(anonymous.status,200);
+  assert.equal(anonymous.data.session,null);
+  assert.equal((await call("/api/provision/retry",{})).status,401,"Anonymous mutation blocked");
+
+  const owner=await call("/api/login",{email:"ama@crestfield.edu.gh",password:"demo-access"});
+  assert.equal(owner.status,200);
+  assert.equal(owner.data.session.role,"OWNER");
+  assert.equal((await call("/api/admin/config",{planName:"Bad",price:1},owner.cookie)).status,403,"Owner cannot administer catalog");
+
+  const unique=`head-${Date.now()}@oak.edu.gh`;
+  const signup=await call("/api/onboarding",{owner:"Esi Boateng",email:unique,password:"secure-pass",school:"Oak Academy",city:"Kumasi",students:120,type:"Private School"});
+  assert.equal(signup.status,201);
+  assert.equal(signup.data.school.name,"Oak Academy");
+  assert.equal(signup.data.school.dataMode,"LIVE");
+  assert.equal(signup.data.school.metrics.applications,0);
+  assert.notEqual(signup.data.school.name,owner.data.school.name,"School data is isolated");
+  const invite=await call("/api/team",{name:"Kwame",email:"kwame@oak.edu.gh"},signup.cookie);
+  assert.equal(invite.status,200);
+  assert.equal(invite.data.team.length,2);
+  const ready=await call("/api/provision/retry",{},signup.cookie);
+  assert.equal(ready.data.provisioning.status,"READY");
+
+  const admin=await call("/api/login",{email:"admin@makarios.com",password:"demo-access"});
+  assert.equal(admin.data.session.role,"ADMIN");
+  assert.ok(admin.data.admin.schools.some((x:any)=>x.name==="Oak Academy"));
+  const config=await call("/api/admin/config",{planName:"Makarios School",price:549},admin.cookie);
+  assert.equal(config.status,200);
+  assert.equal(config.data.admin.config.plans[0].price,549);
+  const country=await call("/api/admin/action",{action:"toggle_country",id:"GH"},admin.cookie);
+  assert.equal(country.status,200);
+  assert.equal(country.data.admin.config.countries[0].active,false);
+  const blueprint=await call("/api/admin/action",{action:"publish_blueprint",id:"school-gh"},admin.cookie);
+  assert.equal(blueprint.data.admin.config.blueprints[0].version,2);
+  const subscription=await call("/api/admin/action",{action:"activate_subscription",id:"crestfield"},admin.cookie);
+  assert.equal(subscription.data.admin.schools.find((x:any)=>x.id==="crestfield").subscriptionStatus,"ACTIVE");
+  const suspended=await call("/api/admin/action",{action:"toggle_school",id:"crestfield"},admin.cookie);
+  assert.equal(suspended.data.admin.schools.find((x:any)=>x.id==="crestfield").accountStatus,"SUSPENDED");
+  assert.equal((await call("/api/school",{name:"Blocked",city:"Accra"},owner.cookie)).status,423,"Active owner session is revoked immediately");
+  assert.equal((await call("/api/login",{email:"ama@crestfield.edu.gh",password:"demo-access"})).status,423,"Suspended owner cannot sign in");
+  const reactivated=await call("/api/admin/action",{action:"toggle_school",id:"crestfield"},admin.cookie);
+  assert.equal(reactivated.data.admin.schools.find((x:any)=>x.id==="crestfield").accountStatus,"ACTIVE");
+  const restoredOwner=await call("/api/login",{email:"ama@crestfield.edu.gh",password:"demo-access"});
+  assert.equal(restoredOwner.status,200,"Reactivation restores sign in");
+  const workspace=await call("/api/admin/action",{action:"toggle_workspace",id:"crestfield"},admin.cookie);
+  assert.equal(workspace.data.admin.schools.find((x:any)=>x.id==="crestfield").workspaceStatus,"SUSPENDED");
+  assert.equal((await call("/api/provision/retry",{},restoredOwner.cookie)).status,423,"Suspended workspace blocks owner provisioning access");
+  const payment=await call("/api/admin/action",{action:"confirm_payment",id:1},admin.cookie);
+  assert.equal(payment.data.admin.paymentEvents[0].status,"CONFIRMED");
+  assert.equal((await call("/api/admin/action",{action:"toggle_school",id:"crestfield"},restoredOwner.cookie)).status,403);
+  const configuredSignup=await call("/api/onboarding",{owner:"Yaw Nkrumah",email:`yaw-${Date.now()}@hill.edu.gh`,password:"secure-pass",school:"Hill School",city:"Tema",students:80,type:"Private School"});
+  assert.equal(configuredSignup.data.school.monthlyPrice,549,"New onboarding uses persisted plan configuration");
+  console.log("Makarios behavioral checks passed");
+}finally{
+  server.kill("SIGTERM");
+  if(fs.existsSync(dbPath))fs.unlinkSync(dbPath);
+}

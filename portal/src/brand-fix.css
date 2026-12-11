@@ -1,0 +1,18 @@
+.brand {
+  width: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.brand img {
+  width: 28px;
+  height: 28px;
+}
+.brand b {
+  font: 600 15px "Jost";
+  letter-spacing: .18em;
+  color: var(--ink);
+}
+.brand.reversed b {
+  color: var(--bone);
+}

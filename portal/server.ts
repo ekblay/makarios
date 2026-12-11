@@ -1,0 +1,152 @@
+import express from "express";
+import Database from "better-sqlite3";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createHmac, scryptSync, timingSafeEqual } from "node:crypto";
+import { developmentServices } from "./src/services";
+
+const app = express();
+const db = new Database(process.env.DB_PATH||"makarios.db");
+if(process.env.NODE_ENV==="production"&&!process.env.SESSION_SECRET)throw new Error("SESSION_SECRET is required in production");
+const secret = process.env.SESSION_SECRET || "development-only-change-me";
+const demoMode=process.env.NODE_ENV!=="production"||process.env.DEMO_MODE==="true";
+app.use(express.json({ limit: "50kb" }));
+db.exec(`CREATE TABLE IF NOT EXISTS app_state (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL);`);
+
+const hash = (password:string,email:string) => scryptSync(password,email.toLowerCase(),32).toString("hex");
+const schoolData = (name="Crestfield Academy",owner="Ama Mensah",plan={id:"school",name:"Makarios School",price:499,trialDays:30},sample=true) => ({
+  school:{name,country:"Ghana",countryCode:"GH",currency:"GHS",city:"Accra",students:sample?426:0,type:"Private School",plan:plan.name,planId:plan.id,monthlyPrice:plan.price,trialEnds:new Date(Date.now()+plan.trialDays*86400000).toISOString().slice(0,10),domain:"Not connected",workspace:"Preparing",workspaceStatus:"ACTIVE",accountStatus:"ACTIVE",subscriptionStatus:"TRIAL",dataMode:sample?"SAMPLE":"LIVE",metrics:sample?{feesCollected:82,feesAmount:24850,applications:34,parentRequests:5}:{feesCollected:0,feesAmount:0,applications:0,parentRequests:0}},
+  provisioning:{status:"IN_PROGRESS",progress:38,message:"Creating your secure school workspace"},
+  notifications:[{id:1,title:"Welcome to Makarios",body:"Your 30-day trial is ready.",time:"Today"}],
+  team:[{id:1,name:owner,email:"ama@crestfield.edu.gh",role:"School Owner",status:"Active"}],
+  support:[],integrations:[{id:"momo",name:"Mobile Money",status:"Available",provider:"Development"},{id:"whatsapp",name:"WhatsApp",status:"Not connected",provider:"Development"},{id:"email",name:"School email",status:"Not connected",provider:"Development"}],training:[{id:"welcome",title:"Welcome to Makarios",completed:false},{id:"admissions",title:"Setting up admissions",completed:false},{id:"fees",title:"Managing school fees",completed:false},{id:"team",title:"Inviting your team",completed:false}],
+  audit:[{id:1,action:"School workspace created",actor:"System",time:"Today, 08:30"}]
+});
+const demoUsers:any={
+    "ama@crestfield.edu.gh":{name:"Ama Mensah",email:"ama@crestfield.edu.gh",role:"OWNER",passwordHash:hash("demo-access","ama@crestfield.edu.gh"),orgId:"crestfield"},
+    "admin@makarios.com":{name:"Kojo Owusu",email:"admin@makarios.com",role:"ADMIN",passwordHash:hash("demo-access","admin@makarios.com")}
+  };
+const initial:any = {
+  users:demoMode?demoUsers:{},
+  orgs:demoMode?{crestfield:schoolData(),rising:{...schoolData("Rising Star Academy","Nana Asare"),school:{...schoolData("Rising Star Academy","Nana Asare").school,city:"Kumasi",students:312},provisioning:{status:"FAILED",progress:62,message:"Workspace setup needs attention",error:"External development provider timed out during site configuration"}}}:{},
+  config:{countries:[{code:"GH",name:"Ghana",currency:"GHS",gateway:"DEVELOPMENT",active:true}],plans:[{id:"school",name:"Makarios School",price:499,trialDays:30,active:true}],blueprints:[{id:"school-gh",name:"Ghana School",vertical:"School",version:1,status:"PUBLISHED"}],features:{payments:"development",provisioning:"development",domains:"development",notifications:"development"}},
+  paymentEvents:[{id:1,school:"Crestfield Academy",amount:499,status:"PENDING",provider:"Development",time:"Today"}],
+  globalAudit:[{id:1,action:"Demo environment created",actor:"System",time:"Today, 08:30"}]
+};
+if(process.env.ADMIN_EMAIL&&process.env.ADMIN_PASSWORD){
+  const email=process.env.ADMIN_EMAIL.toLowerCase();
+  initial.users[email]={name:"Makarios Administrator",email,role:"ADMIN",passwordHash:hash(process.env.ADMIN_PASSWORD,email)};
+}
+if (!db.prepare("SELECT id FROM app_state WHERE id=1").get()) db.prepare("INSERT INTO app_state VALUES (1,?)").run(JSON.stringify(initial));
+const read = () => JSON.parse((db.prepare("SELECT data FROM app_state WHERE id=1").get() as {data:string}).data);
+const write = (s:any) => db.prepare("UPDATE app_state SET data=? WHERE id=1").run(JSON.stringify(s));
+const migrated=read();
+migrated.config??=initial.config;
+migrated.paymentEvents??=initial.paymentEvents;
+migrated.globalAudit??=initial.globalAudit;
+if(demoMode&&initial.orgs.rising&&!migrated.orgs.rising)migrated.orgs.rising=initial.orgs.rising;
+migrated.config.blueprints??=initial.config.blueprints;
+for(const org of Object.values(migrated.orgs) as any[]){org.training??=schoolData().training;org.integrations??=schoolData().integrations;org.school.subscriptionStatus??="TRIAL";org.school.accountStatus??="ACTIVE";org.school.workspaceStatus??="ACTIVE";org.school.monthlyPrice??=migrated.config.plans[0].price;org.school.currency??="GHS";org.school.metrics??={feesCollected:0,feesAmount:0,applications:0,parentRequests:0};org.school.dataMode??="SAMPLE"}
+write(migrated);
+const sign = (email:string) => {
+  const payload=Buffer.from(JSON.stringify({email,exp:Date.now()+86400000})).toString("base64url");
+  return `${payload}.${createHmac("sha256",secret).update(payload).digest("base64url")}`;
+};
+const session = (req:any) => {
+  try{
+    const raw=(req.headers.cookie||"").split(";").map((x:string)=>x.trim()).find((x:string)=>x.startsWith("mk_session="))?.slice(11);
+    if(!raw)return null; const [payload,sig]=raw.split(".");
+    const expected=createHmac("sha256",secret).update(payload).digest("base64url");
+    if(!timingSafeEqual(Buffer.from(sig),Buffer.from(expected)))return null;
+    const parsed=JSON.parse(Buffer.from(payload,"base64url").toString());
+    if(parsed.exp<Date.now())return null; return parsed.email;
+  }catch{return null}
+};
+const view = (store:any,email:string) => {
+  const user=store.users[email]; const data=user.orgId?store.orgs[user.orgId]:(Object.values(store.orgs)[0]||{school:{},provisioning:{},notifications:[],team:[],support:[],integrations:[],training:[],audit:[]});
+  const admin=user.role==="ADMIN"?{schools:Object.entries(store.orgs).map(([id,value]:any)=>({id,...value.school,provisioning:value.provisioning})),config:store.config,paymentEvents:store.paymentEvents,globalAudit:store.globalAudit,support:Object.entries(store.orgs).flatMap(([orgId,value]:any)=>value.support.map((ticket:any)=>({...ticket,orgId,school:value.school.name})))}:undefined;
+  return {...data,session:{name:user.name,email:user.email,role:user.role},catalog:store.config,admin};
+};
+const requireUser=(req:any,res:any,next:any)=>{
+  const email=session(req);if(!email)return res.status(401).json({error:"Please sign in"});
+  const s=read(),user=s.users[email];if(!user)return res.status(401).json({error:"Session expired"});
+  if(user.orgId&&s.orgs[user.orgId]?.school.accountStatus==="SUSPENDED")return res.status(423).json({error:"This school account is suspended. Contact Makarios support."});
+  req.email=email;next();
+};
+const validEmail=(x:any)=>typeof x==="string"&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)&&x.length<160;
+const text=(x:any,min=2,max=120)=>typeof x==="string"&&x.trim().length>=min&&x.trim().length<=max;
+
+app.get("/api/state",(req:any,res)=>{const s=read(),email=session(req);if(email&&s.users[email]){const user=s.users[email];if(user.orgId&&s.orgs[user.orgId]?.school.accountStatus==="SUSPENDED")return res.status(423).json({error:"This school account is suspended. Contact Makarios support."});return res.json(view(s,email))}const demo=demoMode?s.orgs.crestfield:{school:{},provisioning:{},notifications:[],team:[],support:[],integrations:[],training:[],audit:[]};res.json({...demo,session:null,catalog:s.config,demoMode})});
+app.post("/api/login",(req,res)=>{
+  const s=read(),email=String(req.body.email||"").toLowerCase(),user=s.users[email];
+  const supplied=req.body.password||"";
+  if(!user||!text(supplied,8,100)||user.passwordHash!==hash(supplied,email))return res.status(401).json({error:"Email or password is incorrect"});
+  if(user.orgId&&s.orgs[user.orgId]?.school.accountStatus==="SUSPENDED")return res.status(423).json({error:"This school account is suspended. Contact Makarios support."});
+  res.setHeader("Set-Cookie",`mk_session=${sign(email)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400${process.env.NODE_ENV==="production"?"; Secure":""}`);
+  const data=user.orgId?s.orgs[user.orgId]:null,event={id:Date.now(),action:"Signed in",actor:user.name,time:"Just now"};if(data)data.audit.unshift(event);else s.globalAudit.unshift(event);write(s);res.json(view(s,email));
+});
+app.post("/api/logout",(_req,res)=>{res.setHeader("Set-Cookie","mk_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0");res.json({ok:true})});
+app.post("/api/onboarding",(req,res)=>{
+  const {owner,email,school,city,students,type,password}=req.body,mail=String(email||"").toLowerCase();
+  if(!text(owner)||!validEmail(mail)||!text(school)||!text(city)||!text(type)||!Number.isInteger(Number(students))||Number(students)<1||Number(students)>100000||!text(password,8,100))return res.status(400).json({error:"Please complete every field with valid information"});
+  const s=read();if(s.users[mail])return res.status(409).json({error:"An account with this email already exists"});
+  const plan=s.config.plans.find((p:any)=>p.active)||s.config.plans[0],orgId=`org_${Date.now()}`,data=schoolData(school.trim(),owner.trim(),plan,false);data.school.city=city.trim();data.school.students=Number(students);data.school.type=type;data.team[0].email=mail;
+  s.users[mail]={name:owner.trim(),email:mail,role:"OWNER",passwordHash:hash(password,mail),orgId};s.orgs[orgId]=data;write(s);
+  res.setHeader("Set-Cookie",`mk_session=${sign(mail)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400${process.env.NODE_ENV==="production"?"; Secure":""}`);res.status(201).json(view(s,mail));
+});
+app.post("/api/provision/retry",requireUser,async(req:any,res)=>{
+  const s=read(),user=s.users[req.email];if(!["OWNER","ADMIN"].includes(user.role))return res.status(403).json({error:"Not permitted"});
+  const orgId=user.role==="ADMIN"&&req.body.orgId?s.orgs[req.body.orgId]?req.body.orgId:null:user.orgId;if(!orgId)return res.status(404).json({error:"School not found"});
+  if(user.role==="OWNER"&&s.orgs[orgId].school.workspaceStatus==="SUSPENDED")return res.status(423).json({error:"This school workspace is suspended. Contact Makarios support."});
+  const data=s.orgs[orgId],job=await developmentServices.provisioning.provision({organizationId:orgId,blueprintId:"school-gh"}),result=await developmentServices.provisioning.getStatus(job.jobId);data.provisioning={status:result.status.toUpperCase(),progress:100,message:"Your school workspace is ready",jobId:job.jobId,provider:developmentServices.provisioning.mode};data.school.workspace="Ready";const event={id:Date.now(),action:"Development workspace setup completed",actor:user.name,time:"Just now"};data.audit.unshift(event);s.globalAudit.unshift({...event,school:data.school.name});write(s);res.json(view(s,req.email));
+});
+app.post("/api/admin/config",requireUser,(req:any,res)=>{
+  const s=read(),user=s.users[req.email];if(user.role!=="ADMIN")return res.status(403).json({error:"Administrator access required"});
+  if(!text(req.body.planName)||!Number.isInteger(Number(req.body.price))||Number(req.body.price)<0)return res.status(400).json({error:"Enter a valid plan and price"});
+  s.config.plans[0]={...s.config.plans[0],name:req.body.planName.trim(),price:Number(req.body.price)};s.globalAudit.unshift({id:Date.now(),action:"Updated school plan configuration",actor:user.name,time:"Just now"});write(s);res.json(view(s,req.email));
+});
+app.post("/api/admin/action",requireUser,(req:any,res)=>{
+  const s=read(),user=s.users[req.email];if(user.role!=="ADMIN")return res.status(403).json({error:"Administrator access required"});
+  const {action,id}=req.body;
+  if(action==="toggle_country"){const item=s.config.countries.find((x:any)=>x.code===id);if(!item)return res.status(404).json({error:"Country not found"});item.active=!item.active}
+  else if(action==="publish_blueprint"){const item=s.config.blueprints.find((x:any)=>x.id===id);if(!item)return res.status(404).json({error:"Blueprint not found"});item.version+=1;item.status="PUBLISHED"}
+  else if(action==="activate_subscription"){const org=s.orgs[id];if(!org)return res.status(404).json({error:"School not found"});org.school.subscriptionStatus="ACTIVE"}
+  else if(action==="toggle_school"){const org=s.orgs[id];if(!org)return res.status(404).json({error:"School not found"});org.school.accountStatus=org.school.accountStatus==="SUSPENDED"?"ACTIVE":"SUSPENDED"}
+  else if(action==="toggle_workspace"){const org=s.orgs[id];if(!org)return res.status(404).json({error:"School not found"});org.school.workspaceStatus=org.school.workspaceStatus==="SUSPENDED"?"ACTIVE":"SUSPENDED"}
+  else if(action==="close_support"){let found=false;for(const org of Object.values(s.orgs) as any[]){const ticket=org.support.find((x:any)=>x.id===id);if(ticket){ticket.status="Closed";found=true}}if(!found)return res.status(404).json({error:"Ticket not found"})}
+  else if(action==="confirm_payment"){const event=s.paymentEvents.find((x:any)=>x.id===id);if(!event)return res.status(404).json({error:"Payment event not found"});event.status="CONFIRMED"}
+  else return res.status(400).json({error:"Unknown action"});
+  s.globalAudit.unshift({id:Date.now(),action:`Admin action: ${action}`,actor:user.name,time:"Just now"});write(s);res.json(view(s,req.email));
+});
+app.post("/api/team",requireUser,(req:any,res)=>{
+  const s=read(),user=s.users[req.email];if(user.role!=="OWNER"||!user.orgId)return res.status(403).json({error:"Only school owners can invite teammates"});
+  if(!validEmail(req.body.email)||!text(req.body.name))return res.status(400).json({error:"Enter a valid teammate name and email"});
+  s.orgs[user.orgId].team.push({id:Date.now(),name:req.body.name.trim(),email:req.body.email.toLowerCase(),role:"Administrator",status:"Invited"});write(s);res.json(view(s,req.email));
+});
+app.post("/api/support",requireUser,(req:any,res)=>{
+  const s=read(),user=s.users[req.email];if(!user.orgId||!text(req.body.subject,5,200))return res.status(400).json({error:"Describe what you need help with"});
+  s.orgs[user.orgId].support.unshift({id:Date.now(),subject:req.body.subject.trim(),category:"General support",status:"Open",time:"Just now"});write(s);res.json(view(s,req.email));
+});
+app.post("/api/school",requireUser,(req:any,res)=>{
+  const s=read(),user=s.users[req.email];if(user.role!=="OWNER"||!user.orgId)return res.status(403).json({error:"School owner access required"});
+  if(!text(req.body.name)||!text(req.body.city))return res.status(400).json({error:"Enter a valid school name and location"});
+  Object.assign(s.orgs[user.orgId].school,{name:req.body.name.trim(),city:req.body.city.trim(),type:req.body.type||s.orgs[user.orgId].school.type});write(s);res.json(view(s,req.email));
+});
+app.post("/api/domain",requireUser,async(req:any,res)=>{
+  const s=read(),user=s.users[req.email];if(user.role!=="OWNER"||!user.orgId)return res.status(403).json({error:"School owner access required"});
+  const domain=String(req.body.domain||"").toLowerCase(),verification=await developmentServices.domain.verify(domain);if(!verification.verified)return res.status(400).json({error:"Enter a valid domain"});
+  s.orgs[user.orgId].school.domain=domain;s.orgs[user.orgId].audit.unshift({id:Date.now(),action:`Domain ${domain} submitted for verification`,actor:user.name,time:"Just now"});write(s);res.json(view(s,req.email));
+});
+app.post("/api/subscription",requireUser,(req:any,res)=>{
+  const s=read(),user=s.users[req.email];if(user.role!=="OWNER"||!user.orgId)return res.status(403).json({error:"School owner access required"});
+  if(!["ACTIVE","CANCEL_AT_PERIOD_END"].includes(req.body.status))return res.status(400).json({error:"Invalid subscription status"});
+  s.orgs[user.orgId].school.subscriptionStatus=req.body.status;s.orgs[user.orgId].audit.unshift({id:Date.now(),action:req.body.status==="ACTIVE"?"Subscription resumed":"Subscription scheduled to end",actor:user.name,time:"Just now"});write(s);res.json(view(s,req.email));
+});
+app.post("/api/training",requireUser,(req:any,res)=>{
+  const s=read(),user=s.users[req.email];if(!user.orgId)return res.status(403).json({error:"School access required"});const item=s.orgs[user.orgId].training.find((x:any)=>x.id===req.body.id);if(!item)return res.status(404).json({error:"Training guide not found"});item.completed=true;write(s);res.json(view(s,req.email));
+});
+
+app.use((err:any,_req:any,res:any,_next:any)=>{console.error(err);res.status(500).json({error:"Something went wrong. Please try again."})});
+if(process.env.NODE_ENV==="production"){const root=path.dirname(fileURLToPath(import.meta.url));app.use(express.static(path.join(root,"dist")));app.use((_req,res)=>res.sendFile(path.join(root,"dist","index.html")))}
+const port=Number(process.env.PORT||3001);
+app.listen(port,"0.0.0.0",()=>console.log(`Makarios API listening on port ${port}`));
