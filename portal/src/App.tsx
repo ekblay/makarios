@@ -32,11 +32,19 @@ function Signup({setState,catalog}:any){
   </div></div>;
 }
 function Login({setState,demoMode}:any){
-  const nav=useNavigate(),[admin,setAdmin]=useState(false),[error,setError]=useState("");
-  const [email,setEmail]=useState(demoMode?"ama@crestfield.edu.gh":""),[password,setPassword]=useState(demoMode?"demo-access":"");
-  const selectDemo=(isAdmin:boolean)=>{setAdmin(isAdmin);setEmail(isAdmin?"admin@makarios.com":"ama@crestfield.edu.gh");setPassword("demo-access")};
-  const submit=async()=>{try{const s=await request("/api/login",{email,password});setState(s);nav(s.session.role==="ADMIN"?"/admin":"/app")}catch(e:any){setError(e.message)}};
-   return <div className="auth-page"><Link to="/"><Mark/></Link><div className="auth-card"><small>WELCOME BACK</small><h1>Continue to Makarios</h1><p>{demoMode?"Choose a development account to explore the product.":"Sign in with your Makarios account."}</p>{demoMode&&<div className="role-toggle"><button className={!admin?"active":""} onClick={()=>selectDemo(false)}>Workspace owner</button><button className={admin?"active":""} onClick={()=>selectDemo(true)}>Makarios admin</button></div>}<div className="form"><label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)}/></label></div>{error&&<p className="error">{error}</p>}<Button onClick={submit}>Log in <ArrowRight size={17}/></Button><p className="auth-foot">New to Makarios? <Link to="/signup">Start free</Link></p></div></div>;
+  const nav=useNavigate(),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+  const [email,setEmail]=useState(""),[password,setPassword]=useState("");
+  const fillDemo=(address:string)=>{setEmail(address);setPassword("demo-access");setError("")};
+  const submit=async(event:React.FormEvent)=>{
+    event.preventDefault();setBusy(true);setError("");
+    try{const s=await request("/api/login",{email,password});setState(s);nav(s.session.role==="ADMIN"?"/admin":"/app")}
+    catch(e:any){setError(e.message);setBusy(false)}
+  };
+  return <div className="auth-page"><Link to="/"><Mark/></Link><div className="auth-card"><small>WELCOME BACK</small><h1>Log in to Makarios</h1><p>Your workspace, bookings and billing.</p>
+    <form className="form" onSubmit={submit}><label>Email address<input type="email" required autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Password<input type="password" required autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)}/></label>{error&&<p className="error">{error}</p>}<button className="button" disabled={busy}>{busy?"Logging in…":"Log in"} <ArrowRight size={17}/></button></form>
+    <p className="auth-foot">New to Makarios? <Link to="/signup">Start free</Link></p>
+    {demoMode&&<div className="auth-demo"><span>Development only. Fill in a demo account:</span><button type="button" onClick={()=>fillDemo("ama@crestfield.edu.gh")}>Business owner</button><button type="button" onClick={()=>fillDemo("admin@makarios.com")}>Makarios admin</button></div>}
+  </div></div>;
 }
 const customerNav=(school:boolean):any[]=>[[LayoutDashboard,"Overview","/app"],[Building2,school?"My school":"Business profile","/app/school"],[GraduationCap,"Workspace","/app/workspace"],[CreditCard,"Billing","/app/billing"],[Globe2,"Domain","/app/domain"],[Settings,"Integrations","/app/integrations"],[Users,"Team","/app/team"],[BookOpen,"Training","/app/training"],[CircleHelp,"Support","/app/support"]];
 const adminNav:any[]=[[LayoutDashboard,"Overview","/admin"],[Building2,"Customers","/admin/schools"],[RefreshCw,"Workspaces","/admin/provisioning"],[CreditCard,"Payments","/admin/payments"],[Settings,"Plans","/admin/config"],[Globe2,"Countries","/admin/countries"],[BookOpen,"Templates","/admin/blueprints"],[ShieldCheck,"Subscriptions","/admin/subscriptions"],[LifeBuoy,"Support","/admin/support"]];
