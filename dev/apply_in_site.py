@@ -162,13 +162,38 @@ def restaurant(answers: dict, business: str, company: str, abbr: str) -> set:
     return {"menu", "tables", "payments"}
 
 
-# the template a customer chose, the test site for it and what applies the answers
-TEMPLATES = {"Photography": ("photo.localhost", photography), "Restaurant": ("restaurant.localhost", restaurant)}
+# a conversation channel the questionnaire offers, and the lead source it is tagged with
+SOURCES = {"WhatsApp": "WhatsApp", "Email": "Email", "Instagram": "Instagram", "Facebook Messenger": "Facebook Messenger", "Phone calls": "Phone call"}
+
+
+def personal_brand(answers: dict, business: str, company: str, abbr: str) -> set:
+    packages(answers.get("fees") or [])
+    payment_options(answers.get("payments") or [], company, abbr)
+    deposit(answers.get("deposit"), company)
+    for channel in answers.get("channels") or []:
+        name = SOURCES[channel]
+        if not frappe.db.exists("CRM Lead Source", name):
+            frappe.get_doc({"doctype": "CRM Lead Source", "source_name": name}).insert()
+        print(f"  conversations from: {name}")
+    kinds = answers.get("booked") or []
+    if kinds:
+        doc = frappe.get_doc("DocType", "Engagement")
+        next(f for f in doc.fields if f.fieldname == "engagement_type").options = "\n".join(["", *kinds])
+        doc.save()
+        print(f"  engagement types: {', '.join(kinds)}")
+    return {"fees", "payments", "deposit", "channels", "booked"}
+
+
+# the template a customer chose, the shared test site for it (none for newer templates) and what applies the answers
+TEMPLATES = {"Photography": ("photo.localhost", photography), "Restaurant": ("restaurant.localhost", restaurant),
+             "Personal brand": ("", personal_brand)}
 
 
 def main(template: str, answers: dict, business: str, own_site: str) -> None:
     shared_site, apply = TEMPLATES[template]
     site = own_site or shared_site
+    if not site:
+        sys.exit(f"The {template} template has no shared test site. Use create_site.py to make the customer's own.")
     frappe.init(site)
     frappe.connect()
     frappe.set_user("Administrator")

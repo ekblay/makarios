@@ -39,6 +39,22 @@ const templates: Record<string, Step[]> = {
       { id: "delivery", label: "How do clients receive their photos?", type: "multi", options: ["Online gallery", "Prints", "USB drive", "Messaging apps"] },
     ] },
   ],
+  "Personal brand": [
+    { title: "Who you are", questions: [
+      { id: "role", label: "What best describes you?", type: "single", options: ["Speaker", "Pastor or minister", "Author or coach", "Public figure or influencer", "Other"] },
+      { id: "booked", label: "What are you booked for?", type: "multi", options: ["Conferences", "Church services and crusades", "Corporate events", "Weddings and private events", "Media appearances", "Workshops and trainings"] },
+    ] },
+    { title: "Fees and deposits", questions: [
+      { id: "fees", label: "Your engagements and fees", type: "priceList", hint: "For example a keynote or a half-day workshop. Add a few. You can change them later.", optional: true },
+      { id: "deposit", label: "What deposit do you take to confirm an engagement?", type: "single", options: ["None", "30%", "50%", "Full payment"] },
+      { id: "team", label: "Who handles your diary?", type: "single", options: ["Just me", "A manager or assistant"] },
+    ] },
+    { title: "Payment and conversations", questions: [
+      payments,
+      { id: "channels", label: "Where do people reach you?", type: "multi", options: ["WhatsApp", "Email", "Instagram", "Facebook Messenger", "Phone calls"] },
+      { id: "whatsapp", label: "Do you have a WhatsApp Business account?", type: "single", options: ["Yes", "No", "Not sure"] },
+    ] },
+  ],
   Restaurant: [
     { title: "Your service", questions: [
       { id: "service", label: "How do you serve customers?", type: "multi", options: ["Table service", "Counter and takeaway", "Delivery"] },

@@ -143,7 +143,7 @@ function Customer({ state, send }: { state: any; send: Send }) {
   }, [creating]);
   if (!customer) return <Navigate to="/admin/customers" replace />;
   const url = customer.provisioning.url;
-  const noSite = !["Photography", "Restaurant"].includes(customer.type) ? `There is no site setup for the ${customer.type} template yet.`
+  const noSite = !["Photography", "Restaurant", "Personal brand"].includes(customer.type) ? `There is no site setup for the ${customer.type} template yet.`
     : !customer.setup?.completedAt ? "The site can be created once they finish the setup questions."
     : !state.admin.canBuildSites ? "Sites can only be created from the development portal." : "";
   const createSite = () => run(() => send("/api/admin/site", { orgId: id }));

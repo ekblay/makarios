@@ -38,7 +38,7 @@ def find_account(wanted: str) -> tuple[str, dict]:
 def ready_customer(wanted: str) -> dict:
     """The business with this name or owner email, if it has a test template and finished setup."""
     org = find_account(wanted)[1]
-    if org["school"]["type"] not in ("Photography", "Restaurant"):
+    if org["school"]["type"] not in ("Photography", "Restaurant", "Personal brand"):
         sys.exit(f"There is no test setup for the {org['school']['type']} template.")
     if not (org.get("setup") or {}).get("completedAt"):
         sys.exit("This business has not finished the setup questions.")
@@ -62,7 +62,7 @@ def in_bench(command: str, script: str = "") -> None:
 def apply(org: dict, site: str = "") -> None:
     """Applies the answers to a site, or to the shared test site for the template."""
     payload = encode({"business": org["school"]["name"], "answers": org["setup"]["answers"]})
-    in_bench(f"cd sites && ../env/bin/python - {org['school']['type']} {payload} {site}", "apply_in_site.py")
+    in_bench(f"cd sites && ../env/bin/python - '{org['school']['type']}' {payload} {site}", "apply_in_site.py")
 
 
 def main() -> None:

@@ -4,6 +4,8 @@ Proposals, not yet built. Photography and restaurants stay first; see `build-pla
 
 ## 1. Personal brand: speakers, pastors, public figures
 
+**Built on a test site, except WhatsApp.** Engagement record, calendar, pipeline, an Itinerary page, deposits, payments and conversation sources work. WhatsApp waits on installing the Frappe WhatsApp app. See the section below the table.
+
 What they need, in the order they said it: an itinerary, a website, and one place where conversations from WhatsApp and elsewhere land.
 
 | Need | How | Status |
@@ -18,7 +20,9 @@ What they need, in the order they said it: an itinerary, a website, and one plac
 
 Honest limit: "pick up conversations from all those places" is WhatsApp and email first. Instagram and Messenger are an add-on the customer chooses, and a separate piece of work.
 
-Questions to ask: what they are known as (speaker, pastor, public figure); what they are booked for; fee or free-will offering; deposit; whether they have a manager; which channels people reach them on; whether they have a WhatsApp Business account.
+What was built: `dev/prepare_site.py` creates the Engagement record (event, status, type, dates, host, venue, fee, deposit, travel, stay), a calendar at `/desk/engagement/view/calendar/Engagement`, a pipeline board, and an Itinerary page linking them. The customer's answers add their fees as items, the payment options and deposit terms, one lead source per channel they use, and their engagement types. Not applied yet: role, who handles the diary, the WhatsApp Business answer, the website.
+
+Questions asked: what they are known as (speaker, pastor, public figure); what they are booked for; fee or free-will offering; deposit; whether they have a manager; which channels people reach them on; whether they have a WhatsApp Business account.
 
 ## 2. Musicians and freelancers
 

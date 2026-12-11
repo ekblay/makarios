@@ -119,10 +119,11 @@
 .mk-page-hero h1{max-width:820px}
 .mk-page-hero p{font-size:18px;max-width:600px;margin:0}
 
-.mk-template-cards{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.mk-template-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px}
 .mk-template{display:flex;flex-direction:column;border-radius:18px;padding:40px;background:var(--laurel);transition:transform .18s}
 .mk-template:hover{transform:translateY(-4px)}
 .mk-template.restaurants{background:#fff;border:1px solid var(--clay)}
+.mk-template.personal-brand{background:#efe7d4}
 .mk-template span{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-bottom:56px}
 .mk-template h2{font-size:34px}
 .mk-template p{flex:1}

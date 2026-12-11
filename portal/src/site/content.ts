@@ -19,6 +19,22 @@ export const templates = [
     questions: ["What do you shoot?", "What are your packages?", "What deposit do you ask for?"],
   },
   {
+    slug: "personal-brand",
+    name: "Personal brand",
+    signupType: "Personal brand",
+    headline: "Run your diary and your enquiries from one place.",
+    summary: "For speakers, pastors and public figures who are booked for events and reached on many channels.",
+    journey: ["Enquiry", "Proposal", "Deposit", "Confirmed", "Travel", "Event", "Follow-up"],
+    setUp: [
+      "An itinerary of every engagement, as a calendar and a pipeline",
+      "A website with a booking enquiry form",
+      "Your engagements and fees, ready to quote",
+      "Deposits and balances tracked per engagement",
+      "One inbox for enquiries, with WhatsApp and email",
+    ],
+    questions: ["What are you booked for?", "What do you charge?", "Where do people reach you?"],
+  },
+  {
     slug: "restaurants",
     name: "Restaurant",
     signupType: "Restaurant",
@@ -36,7 +52,7 @@ export const templates = [
   },
 ];
 
-export const laterTemplates = ["Videography", "Catering", "Decoration", "Makeup", "Event planning", "DJs and MCs", "Cakes and pastry", "Venues"];
+export const laterTemplates = ["Musicians and freelancers", "Hotels and hospitality", "Videography", "Catering", "Decoration", "Makeup", "Event planning", "DJs and MCs", "Cakes and pastry", "Venues"];
 
 export const capabilities = [
   { icon: Globe, title: "A website of your own", copy: "Show your work, your menu or your packages, and let people reach you from one address." },
@@ -52,7 +68,7 @@ export const capabilities = [
 
 export const faqs = [
   ["Do I need to be technical?", "No. You pick a template and answer a few questions about your business. We set up the rest."],
-  ["My business is not listed yet.", "We are starting with photography and restaurants, and will add other trades after those work well."],
+  ["My business is not listed yet.", "We are starting with photography, restaurants and personal brands, and will add other trades after those work well."],
   ["Do I have to use the website?", "No. The website is optional. The rest of your workspace works without it."],
   ["Where does my customers' money go?", "To your own Paystack account. What you pay for Makarios is billed separately."],
 ];

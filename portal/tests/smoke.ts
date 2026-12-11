@@ -148,6 +148,11 @@ try{
   const theirs=(await call("/api/state",undefined,newcomer.cookie)).data;
   assert.ok(!theirs.notes&&!theirs.siteError,"Staff notes and errors stay with staff");
 
+  const speaker=await call("/api/onboarding",{owner:"Kwame Boadu",email:"kwame@speaks.test",school:"Boadu Speaks",city:"Accra",students:1,type:"Personal brand",password:"a-long-password",planId:"solo"});
+  const talk=(answers:any,finish=false)=>call("/api/setup",{answers,finish},speaker.cookie);
+  assert.equal((await talk({role:"Astronaut"})).status,400,"Only the listed roles are accepted");
+  assert.equal((await talk({channels:["WhatsApp","Telegram"]})).status,400,"Only the listed channels are accepted");
+  assert.equal((await talk({role:"Pastor or minister",booked:["Conferences"],deposit:"50%",team:"Just me",payments:["Mobile money"],channels:["WhatsApp","Email"],whatsapp:"Yes",website:"Not now"},true)).data.setup.answers.channels.length,2);
   console.log("Makarios behavioral checks passed");
 }finally{
   server.kill("SIGTERM");

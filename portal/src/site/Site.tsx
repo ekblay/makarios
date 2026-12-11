@@ -191,7 +191,7 @@ const PageHero = ({ eyebrow, title, copy }: { eyebrow: string; title: string; co
 export function Templates() {
   return (
     <Layout>
-      <PageHero eyebrow="Templates" title="A head start for the work you do." copy="Two templates to begin with, each built around how that business actually runs." />
+      <PageHero eyebrow="Templates" title="A head start for the work you do." copy="Three templates to begin with, each built around how that business actually runs." />
       <section className="mk-section">
         <div className="mk-wrap">
           <div className="mk-template-cards">
@@ -274,7 +274,7 @@ export function About() {
         <div className="mk-wrap narrow mk-prose">
           <p>A good business should not be held back because its owner does not know how to build a website, set up a system for enquiries, follow up automatically or keep proper records.</p>
           <p>Makarios makes those things ready to use. We make the sensible decisions for each kind of business, so you can spend your time on the work your customers pay you for.</p>
-          <p>We are starting in Ghana, with photographers and restaurants.</p>
+          <p>We are starting in Ghana, with photographers, restaurants and personal brands.</p>
         </div>
       </section>
       <FinalCta />

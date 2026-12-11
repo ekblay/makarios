@@ -15,6 +15,7 @@ from apply_setup import apply, encode, find_account, in_bench, load_state, ready
 APPS = {
     "Photography": ["erpnext", "payments", "frappe_paystack", "crm", "builder"],
     "Restaurant": ["erpnext", "payments", "frappe_paystack", "ury", "builder"],
+    "Personal brand": ["erpnext", "payments", "frappe_paystack", "crm", "builder"],
 }
 
 

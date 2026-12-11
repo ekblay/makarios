@@ -53,6 +53,63 @@ def photography(business: str, abbr: str, email: str) -> None:
     frappe.db.set_single_value("FCRM Settings", "currency", "GHS")
 
 
+STATUSES = ["Enquiry", "Proposed", "Confirmed", "Completed", "Cancelled"]
+
+
+def personal_brand(business: str, abbr: str, email: str) -> None:
+    """Creates the Engagement record, the itinerary: what a speaker is booked for, where, when and for how much."""
+    frappe.db.set_single_value("FCRM Settings", "currency", "GHS")
+    if not frappe.db.exists("DocType", "Engagement"):
+        def field(name, kind, label, **more):
+            return {"fieldname": name, "fieldtype": kind, "label": label, **more}
+
+        frappe.get_doc({
+            "doctype": "DocType", "name": "Engagement", "module": "Selling", "custom": 1,
+            "autoname": "format:ENG-{#####}", "title_field": "event_name", "sort_field": "starts_on", "sort_order": "ASC",
+            "track_changes": 1, "allow_import": 1, "show_title_field_in_link": 1,
+            "fields": [
+                field("event_name", "Data", "Event", reqd=1, in_list_view=1),
+                field("status", "Select", "Status", options="\n".join(STATUSES), default="Enquiry", in_list_view=1, in_standard_filter=1),
+                field("engagement_type", "Select", "Type", in_standard_filter=1),
+                field("starts_on", "Datetime", "Starts", reqd=1, in_list_view=1),
+                field("ends_on", "Datetime", "Ends"),
+                field("details", "Section Break", "Where and for whom"),
+                field("host", "Data", "Host"),
+                field("host_phone", "Data", "Host phone", options="Phone"),
+                field("venue", "Data", "Venue"),
+                field("city", "Data", "City"),
+                field("lead", "Link", "Enquiry", options="CRM Lead"),
+                field("money", "Section Break", "Fee"),
+                field("fee", "Currency", "Fee", in_list_view=1),
+                field("deposit", "Currency", "Deposit"),
+                field("deposit_paid", "Check", "Deposit received"),
+                field("logistics", "Section Break", "Travel and stay"),
+                field("travel", "Small Text", "Travel"),
+                field("accommodation", "Small Text", "Accommodation"),
+                field("notes", "Text Editor", "Notes"),
+            ],
+            "permissions": [
+                {"role": role, "read": 1, "write": 1, "create": 1, "delete": int(role != "Sales User"), "report": 1, "export": 1, "email": 1, "print": 1, "share": 1}
+                for role in ("System Manager", "Sales Manager", "Sales User")
+            ],
+        }).insert()
+    if not frappe.db.exists("Calendar View", "Engagement"):
+        frappe.get_doc({"doctype": "Calendar View", "reference_doctype": "Engagement", "subject_field": "event_name",
+                        "start_date_field": "starts_on", "end_date_field": "ends_on"}).insert(set_name="Engagement")
+    if not frappe.db.exists("Kanban Board", "Engagements"):
+        frappe.get_doc({"doctype": "Kanban Board", "kanban_board_name": "Engagements", "reference_doctype": "Engagement",
+                        "field_name": "status", "columns": [{"column_name": s, "status": "Active"} for s in STATUSES]}).insert()
+
+    if not frappe.db.exists("Workspace", "Itinerary"):
+        links = [("Calendar", "/desk/engagement/view/calendar/Engagement"), ("Pipeline", "/desk/engagement/view/kanban/Engagements"),
+                 ("All engagements", "/desk/engagement/view/report"), ("Enquiries", "/crm")]
+        frappe.get_doc({
+            "doctype": "Workspace", "name": "Itinerary", "label": "Itinerary", "title": "Itinerary", "module": "Selling", "public": 1,
+            "content": json.dumps([{"id": f"s{i}", "type": "shortcut", "data": {"shortcut_name": label, "col": 3}} for i, (label, _) in enumerate(links)]),
+            "shortcuts": [{"label": label, "type": "URL", "url": url} for label, url in links],
+        }).insert()
+
+
 def restaurant(business: str, abbr: str, email: str) -> None:
     """Creates the branch, dining room, till and kitchen with the restaurant system's own setup."""
     if not frappe.db.exists("Customer", "Walk-in Customer"):
@@ -82,7 +139,7 @@ def main(site: str, sent: dict) -> None:
     frappe.set_user("Administrator")
     try:
         abbr = company(sent["business"], sent["owner"], sent["email"])
-        setup = {"Photography": photography, "Restaurant": restaurant}[sent["template"]]
+        setup = {"Photography": photography, "Restaurant": restaurant, "Personal brand": personal_brand}[sent["template"]]
         setup(sent["business"], abbr, sent["email"])
         owner_login(site, sent["email"])
         frappe.db.commit()
