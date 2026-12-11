@@ -9,3 +9,9 @@ doc_events = {
     # runs before the CRM's own validate hook, which is the one that looks the sender up
     "WhatsApp Message": {"before_validate": "makarios_core.whatsapp.add_plus"},
 }
+
+# Kamra, the hotel app, picks a country pack from the property's country
+kamra_localization = {"Ghana": "makarios_core.ghana"}
+
+after_install = "makarios_core.kamra_setup.run"
+after_migrate = "makarios_core.kamra_setup.run"

@@ -16,7 +16,7 @@ from apply_setup import ROOT, apply, encode, find_account, in_bench, load_state,
 
 APPS = {
     "Creative services": ["erpnext", "payments", "frappe_paystack", "crm", "builder"],
-    "Hotels and stays": ["erpnext", "payments", "frappe_paystack", "kamra", "builder"],
+    "Hotels and stays": ["erpnext", "payments", "frappe_paystack", "kamra", "makarios_core", "builder"],
     "Food and drink": ["erpnext", "payments", "frappe_paystack", "ury", "builder"],
     "Musicians and freelancers": ["erpnext", "payments", "frappe_paystack", "crm", "builder", "frappe_whatsapp", "makarios_core"],
     "Personal brand": ["erpnext", "payments", "frappe_paystack", "crm", "builder", "frappe_whatsapp", "makarios_core"],
@@ -24,7 +24,7 @@ APPS = {
 
 
 # Kamra closes Frappe's setup wizard when it is installed, and the company is set up through that wizard
-AFTER_COMPANY = {"kamra"}
+AFTER_COMPANY = {"kamra", "makarios_core"}
 COMPOSE = ["docker", "compose", "-f", str(ROOT / "dev" / "docker-compose.yml")]
 
 

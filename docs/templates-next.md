@@ -50,13 +50,17 @@ What was tried (Kamra 2.8.9, `main` branch, commit 3e6c39c, Apache-2.0, on Frapp
 | Kitchen and ERPNext stock clash | Already fixed by Kamra (its issue 131). Its kitchen records are now their own "Ingredient Ledger Entry", and ERPNext's stock ledger is untouched. Checked on the test site |
 | Taking a deposit | Recorded, but **Mobile Money is not a payment mode.** The choices are Cash, Card, UPI, Bank Transfer and Other. I recorded it as Other with the reference |
 
-Gaps before a real hotel can use it:
-1. **Mobile Money** needs adding as a payment mode. Kamra's modes come from a per-country "pack", and the mode list is fixed in the record. Ghana has no pack, so a small Ghana pack and one extra option belong in `apps/makarios_core`.
-2. **Ghana tax.** With no pack, Kamra charged a generic 5%. Ghana's VAT and tourism levy need confirming with an accountant before any real bill.
-3. **Online deposits.** Kamra has no Paystack link. Its online payment gateways are per country and Ghana has none. A Paystack link would also go in `makarios_core`.
-4. **Answers not applied yet:** how guests book, food for guests, and housekeeping.
-5. **Full bill at check-out** was not tried, only the deposit.
-6. **Name.** The licence lets us host it for customers, but its trademark page says a changed fork we offer as a service needs another name. We run it unchanged, so this is fine for now. Do not rebrand it.
+Done on 2026-12-11 in `apps/makarios_core` (no change to Kamra itself):
+1. **Mobile Money** is a payment mode on folios, restaurant orders, banquet receipts and the cashier, through a Ghana country pack (`ghana.py`) and an option added to Kamra's mode lists (`kamra_setup.py`, run on install and every migrate).
+2. **Ghana tax.** The pack charges 20% by default (15% VAT plus 2.5% NHIL and 2.5% GETFund, with the COVID levy abolished from January 2026). Two nights at GHS 350 now come to GHS 840 and not the generic pack's 735. The tourism levy is named but its percentage is left to the hotel, because I found no source for its present rate. **An accountant must confirm all of this before real bills.**
+3. **Paystack deposits.** A payment link on the hotel's own Paystack account (`paystack.py`), with a signed webhook at `/api/method/makarios_core.paystack.webhook`. Tried in test mode: a link was made, a signed payment was posted to the bill as a deposit, a repeat of the same event did not post twice, and a wrongly signed one was refused. **Not tried against Paystack itself**, because that needs the hotel's keys. The live call is written from Paystack's documented initialize endpoint and amounts go in pesewas.
+
+Still open:
+1. Answers not applied yet: how guests book, food for guests, and housekeeping.
+2. The full bill at check-out was not tried, only deposits.
+3. A hotel must enter its Paystack secret key and point Paystack's webhook at our address, which needs the live site to have a public address.
+4. The levy percentage and a GRA-style tax invoice.
+5. **Name.** Kamra's trademark terms say a changed copy offered as a service needs another name. We run it unchanged and do not rebrand it.
 
 Syncing with Booking.com and similar is out of scope.
 

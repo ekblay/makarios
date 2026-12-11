@@ -212,10 +212,14 @@ def hotels_and_stays(answers: dict, business: str, company: str, abbr: str) -> s
         count = per + (1 if i < extra else 0)
         rooms.append({"room_type_code": code, "numbers": [str(number + n) for n in range(count)]})
         number += count
-    prop = {"property_name": business, "currency": "GHS"}
+    prop = {"property_name": business, "country": "Ghana"}
     if answers.get("kind") == "Short-term rental":
         prop["property_kind"] = "Short Term Rental"
     if frappe.db.exists("Property", business):
+        frappe.db.set_value("Property", business, "country", "Ghana")
+        # a site made before the Ghana pack kept the generic pack's 5%
+        if frappe.db.get_value("Property", business, "gst_rate_low") == 5:
+            frappe.db.set_value("Property", business, "gst_rate_low", 20)
         print(f"  property already set up: {business}")
     else:
         made = setup_property({"property": prop, "room_types": room_types, "rooms": rooms})
