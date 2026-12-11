@@ -29,7 +29,7 @@ const demoUsers:any={
 const initial:any = {
   users:demoMode?demoUsers:{},
   orgs:demoMode?{crestfield:schoolData(),rising:{...schoolData("Rising Star Academy","Nana Asare"),school:{...schoolData("Rising Star Academy","Nana Asare").school,city:"Kumasi",students:312},provisioning:{status:"FAILED",progress:62,message:"Workspace setup needs attention",error:"External development provider timed out during site configuration"}}}:{},
-  config:{countries:[{code:"GH",name:"Ghana",currency:"GHS",gateway:"DEVELOPMENT",active:true}],plans:[{id:"school",name:"Makarios School",price:499,trialDays:30,active:true}],blueprints:[{id:"school-gh",name:"Ghana School",vertical:"School",version:1,status:"PUBLISHED"}],features:{payments:"development",provisioning:"development",domains:"development",notifications:"development"}},
+  config:{countries:[{code:"GH",name:"Ghana",currency:"GHS",gateway:"DEVELOPMENT",active:true}],plans:[{id:"business",name:"Makarios Business",price:499,trialDays:14,active:true}],blueprints:[{id:"school-gh",name:"Ghana School",vertical:"School",version:1,status:"PUBLISHED"}],features:{payments:"development",provisioning:"development",domains:"development",notifications:"development"}},
   paymentEvents:[{id:1,school:"Crestfield Academy",amount:499,status:"PENDING",provider:"Development",time:"Today"}],
   globalAudit:[{id:1,action:"Demo environment created",actor:"System",time:"Today, 08:30"}]
 };
@@ -149,4 +149,4 @@ app.post("/api/training",requireUser,(req:any,res)=>{
 app.use((err:any,_req:any,res:any,_next:any)=>{console.error(err);res.status(500).json({error:"Something went wrong. Please try again."})});
 if(process.env.NODE_ENV==="production"){const root=path.dirname(fileURLToPath(import.meta.url));app.use(express.static(path.join(root,"dist")));app.use((_req,res)=>res.sendFile(path.join(root,"dist","index.html")))}
 const port=Number(process.env.PORT||3001);
-app.listen(port,"0.0.0.0",()=>console.log(`Makarios API listening on port ${port}`));
+app.listen(port,process.env.HOST||"0.0.0.0",()=>console.log(`Makarios API listening on port ${port}`));

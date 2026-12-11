@@ -1,0 +1,58 @@
+import { Calendar, ChefHat, CreditCard, Globe, Inbox, LayoutGrid, Package, Receipt, Users } from "lucide-react";
+
+/** Marketing copy. Describes the planned product, so check it against what ships before launch. */
+export const templates = [
+  {
+    slug: "photography",
+    name: "Photography",
+    signupType: "Photography",
+    headline: "Turn more enquiries into confirmed bookings.",
+    summary: "For photographers whose clients arrive through Instagram, WhatsApp and referrals.",
+    journey: ["Enquiry", "Quote", "Deposit", "Booking", "Shoot", "Balance", "Review"],
+    setUp: [
+      "A portfolio website with an enquiry form",
+      "A pipeline for every enquiry",
+      "Your packages and prices, ready to quote",
+      "Deposits and balances tracked per booking",
+      "A booking calendar with reminders",
+    ],
+    questions: ["What do you shoot?", "What are your packages?", "What deposit do you ask for?"],
+  },
+  {
+    slug: "restaurants",
+    name: "Restaurant",
+    signupType: "Restaurant",
+    headline: "Keep orders, kitchen and cash in step.",
+    summary: "For restaurants and eateries that serve at tables or over the counter.",
+    journey: ["Order", "Kitchen", "Serve", "Bill", "Payment", "Stock", "Day close"],
+    setUp: [
+      "Your tables and menu",
+      "A kitchen screen that receives each order",
+      "Bills with tax shown line by line",
+      "Cash, card and Mobile Money at the till",
+      "Ingredient stock and a daily close",
+    ],
+    questions: ["Table service or counter?", "How many tables?", "What is on your menu?"],
+  },
+];
+
+export const laterTemplates = ["Videography", "Catering", "Decoration", "Makeup", "Event planning", "DJs and MCs", "Cakes and pastry", "Venues"];
+
+export const capabilities = [
+  { icon: Globe, title: "A website of your own", copy: "Show your work, your menu or your packages, and let people reach you from one address." },
+  { icon: Inbox, title: "Every enquiry in one place", copy: "See who asked, what they want and what happens next, so nobody is left waiting." },
+  { icon: Receipt, title: "Quotes and invoices", copy: "Send a clear quote, turn it into an invoice and see what is still owed." },
+  { icon: CreditCard, title: "Mobile Money and cards", copy: "Take deposits and payments through your own Paystack account, in cedis." },
+  { icon: Calendar, title: "Bookings and reminders", copy: "Keep the diary straight and remind clients before the day." },
+  { icon: ChefHat, title: "Orders and kitchen", copy: "Table orders go to the kitchen screen and come back as a bill." },
+  { icon: Package, title: "Stock and purchasing", copy: "Know what you have, what you used and what to buy." },
+  { icon: Users, title: "Your team, with limits", copy: "Give each person access to their own work and nothing more." },
+  { icon: LayoutGrid, title: "One set of books", copy: "Sales, expenses and tax records that agree with each other." },
+];
+
+export const faqs = [
+  ["Do I need to be technical?", "No. You pick a template and answer a few questions about your business. We set up the rest."],
+  ["My business is not listed yet.", "We are starting with photography and restaurants, and will add other trades after those work well."],
+  ["Do I have to use the website?", "No. The website is optional. The rest of your workspace works without it."],
+  ["Where does my customers' money go?", "To your own Paystack account. What you pay for Makarios is billed separately."],
+];
