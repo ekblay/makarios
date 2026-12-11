@@ -70,6 +70,22 @@ const templates: Record<string, Step[]> = {
       { id: "whatsapp", label: "Do you have a WhatsApp Business account?", type: "single", options: ["Yes", "No", "Not sure"] },
     ] },
   ],
+  "Hotels and stays": [
+    { title: "Your property", questions: [
+      { id: "kind", label: "What kind of place is it?", type: "single", options: ["Hotel", "Guest house", "Lodge or resort", "Short-term rental"] },
+      { id: "rooms", label: "How many rooms or units do you have?", type: "number" },
+      { id: "roomTypes", label: "Your room types and nightly rates", type: "priceList", hint: "For example a standard double or a family suite. Add a few. You can change them later.", optional: true },
+    ] },
+    { title: "Guests and payment", questions: [
+      { id: "booking", label: "How do guests book?", type: "multi", options: ["Phone and WhatsApp", "Walk-in", "Our own website", "Booking sites"] },
+      { id: "deposit", label: "What deposit do you take to confirm a stay?", type: "single", options: ["None", "30%", "50%", "Full payment"] },
+      payments,
+    ] },
+    { title: "Services", questions: [
+      { id: "food", label: "Do you serve food to guests?", type: "single", options: ["A restaurant or bar", "Breakfast only", "No"] },
+      { id: "housekeeping", label: "Do you want to track cleaning and room status?", type: "single", options: ["Yes", "Not yet"] },
+    ] },
+  ],
   "Food and drink": [
     { title: "Your service", questions: [
       { id: "service", label: "How do you serve customers?", type: "multi", options: ["Table service", "Counter and takeaway", "Delivery"] },

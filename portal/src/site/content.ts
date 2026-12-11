@@ -55,6 +55,24 @@ export const templates = [
     questions: ["What do you do?", "What are your rates?", "Where do people reach you?"],
   },
   {
+    slug: "hotels-and-stays",
+    soon: true,
+    tags: ["Hotels", "Guest houses", "Lodges", "Short-term rentals", "Rooms", "Reservations", "Housekeeping", "Front desk"],
+    name: "Hotels and stays",
+    signupType: "Hotels and stays",
+    headline: "Fill your rooms and know who is arriving.",
+    summary: "For hotels, guest houses, lodges and short-term rentals that take reservations and look after guests.",
+    journey: ["Enquiry", "Reservation", "Deposit", "Check-in", "Stay", "Check-out", "Review"],
+    setUp: [
+      "Your rooms, room types and nightly rates",
+      "A reservation chart and a front desk screen for today",
+      "Housekeeping, with each room's status",
+      "A bill for each guest, with deposits taken off",
+      "A page where guests can book direct",
+    ],
+    questions: ["What kind of place is it?", "How many rooms?", "What do your rooms cost?"],
+  },
+  {
     slug: "food-and-drink",
     tags: ["Restaurants","Cafes","Bars","Takeaway","Orders","Kitchen","Stock"],
     name: "Food and drink",
@@ -73,7 +91,7 @@ export const templates = [
   },
 ];
 
-export const laterTemplates = ["Hotels and hospitality", "Catering", "Cakes and pastry", "Venues"];
+export const laterTemplates = ["Catering", "Cakes and pastry", "Venues"];
 
 export const capabilities = [
   { icon: Globe, title: "A website of your own", copy: "Show your work, your menu or your packages, and let people reach you from one address." },

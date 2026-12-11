@@ -82,7 +82,9 @@ function TemplateDetail({ template }: { template: Template }) {
         <div className="mk-ask">
           <h3>We only ask what we need</h3>
           {template.questions.map((q, i) => <p key={q}><span>{i + 1}</span>{q}</p>)}
-          <Link className="mk-btn" to={`/signup?template=${template.slug}`}>Start with this template <ArrowRight /></Link>
+          {"soon" in template && template.soon
+            ? <p className="mk-soon">Being built. It is not open for sign-up yet.</p>
+            : <Link className="mk-btn" to={`/signup?template=${template.slug}`}>Start with this template <ArrowRight /></Link>}
         </div>
       </div>
     </div>
@@ -205,7 +207,7 @@ export function Templates() {
           <div className="mk-template-cards">
             {shown.map(t => (
               <Link key={t.slug} to={`/templates/${t.slug}`} className={`mk-template ${t.slug}`}>
-                <span>{t.name}</span><h2>{t.headline}</h2><p>{t.summary}</p>
+                <span>{t.name}{"soon" in t && t.soon ? " · being built" : ""}</span><h2>{t.headline}</h2><p>{t.summary}</p>
                 <small className="mk-tags">{t.tags.map(x => <em key={x}>{x}</em>)}</small>
                 <b>See the template <ArrowRight /></b>
               </Link>

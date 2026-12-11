@@ -235,3 +235,5 @@ footer.mk-foot{display:block;background:var(--deep);padding:68px 0 34px;margin:0
 .mk-tagbar button{padding:8px 16px;border-radius:99px;border:1px solid var(--clay);background:#fff;color:var(--ink);font-weight:600;font-size:13px;cursor:pointer}
 .mk-tagbar button[aria-pressed="true"]{background:var(--laurel);border-color:var(--laurel);color:#fff}
 .mk-template.musicians-freelancers{background:#e3efe6}
+.mk-soon{margin:0;font-size:14px;font-weight:600;color:var(--muted)}
+.mk-template.hotels-and-stays{background:#e8e4f0}

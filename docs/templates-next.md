@@ -35,23 +35,25 @@ Questions asked: what they are known as (speaker, pastor, public figure); what t
 
 One template for both, since musicians book dates and freelancers book projects, and an engagement covers either. If freelancers who sell hours need something different, that comes later.
 
-## 3. Hotels and hospitality
+## 3. Hotels and stays
 
-The biggest by far. A guest house and a 60-room hotel are different products, so the first question is which one first.
+Named for what it covers: hotels, guest houses, lodges and short-term rentals. **The portal side is in (name, tags, questions, template page, marked "being built"). The site side waits on a compatibility test of Kamra.**
 
 | Candidate | What we know |
 |---|---|
-| Kamra | Free and open source property management system for Frappe, version 16. Lists front desk, direct booking page, housekeeping, restaurant POS and folio billing |
+| Kamra | Open source property management system for Frappe 16. Its repository says the licence is Apache-2.0, and that releases before the change stay AGPL-3.0. About 1,400 commits, version 1.0 shipped July 2026, 135 stars. Rooms and rate plans, a reservation chart, front desk, housekeeping with a phone page, guest bills with deposits and a night audit, a restaurant till with room charges, and a public booking page. Needs the `payments` app, not ERPNext. Production installs track the `main` branch. These are the project's own claims, not yet tried |
 | ERPNext's own Hospitality module | Rooms, reservations, invoicing from a reservation. Its documentation calls it early stage |
 | Build our own | Only if both fall short |
 
-Before committing: a compatibility test like the one done for URY (installs on version 16, a room can be booked and invoiced, a guest can book from the public page, Paystack takes the deposit). Check Kamra's licence and how recently it was updated. Ghana needs the tourism levy and VAT confirmed by an accountant. Syncing with Booking.com and similar is out of scope.
+Check before choosing: the licence file in the version we install (Apache-2.0 is fine for hosting customers, AGPL would oblige us to publish our changes), that it runs beside ERPNext on one site (its notes mention a clash between its kitchen records and ERPNext stock), and that a guest can book from the public page and pay a deposit through Paystack. Ghana needs the tourism levy and VAT confirmed by an accountant. Syncing with Booking.com and similar is out of scope.
+
+The questions asked: what kind of place, how many rooms, room types and rates, how guests book, deposit, payment options, food for guests, and whether to track housekeeping.
 
 ## Sources
 
 - Frappe WhatsApp: https://docs.frappe.io/crm/whatsapp
 - ERPNext hospitality: https://docs.frappe.io/erpnext/hospitality
-- Kamra: https://cloud.frappe.io/marketplace/apps/kamra
+- Kamra: https://github.com/Kamra-PMS/kamra-pms and https://cloud.frappe.io/marketplace/apps/kamra
 - ClefinCode Chat: https://cloud.frappe.io/marketplace/apps/clefincode_chat
 
 ## Tags, and an idea for later
