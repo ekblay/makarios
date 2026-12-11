@@ -166,8 +166,9 @@ def restaurant(answers: dict, business: str, company: str, abbr: str) -> set:
 SOURCES = {"WhatsApp": "WhatsApp", "Email": "Email", "Instagram": "Instagram", "Facebook Messenger": "Facebook Messenger", "Phone calls": "Phone call"}
 
 
-def personal_brand(answers: dict, business: str, company: str, abbr: str) -> set:
-    packages(answers.get("fees") or [])
+def engagements(answers: dict, business: str, company: str, abbr: str) -> set:
+    """Personal brand and musicians and freelancers ask the same things under different names."""
+    packages(answers.get("fees") or answers.get("services") or [])
     payment_options(answers.get("payments") or [], company, abbr)
     deposit(answers.get("deposit"), company)
     for channel in answers.get("channels") or []:
@@ -175,18 +176,18 @@ def personal_brand(answers: dict, business: str, company: str, abbr: str) -> set
         if not frappe.db.exists("CRM Lead Source", name):
             frappe.get_doc({"doctype": "CRM Lead Source", "source_name": name}).insert()
         print(f"  conversations from: {name}")
-    kinds = answers.get("booked") or []
+    kinds = answers.get("booked") or answers.get("work") or []
     if kinds:
         doc = frappe.get_doc("DocType", "Engagement")
         next(f for f in doc.fields if f.fieldname == "engagement_type").options = "\n".join(["", *kinds])
         doc.save()
         print(f"  engagement types: {', '.join(kinds)}")
-    return {"fees", "payments", "deposit", "channels", "booked"}
+    return {"fees", "services", "payments", "deposit", "channels", "booked", "work"}
 
 
 # the template a customer chose, the shared test site for it (none for newer templates) and what applies the answers
 TEMPLATES = {"Photography": ("photo.localhost", photography), "Restaurant": ("restaurant.localhost", restaurant),
-             "Personal brand": ("", personal_brand)}
+             "Personal brand": ("", engagements), "Musicians and freelancers": ("", engagements)}
 
 
 def main(template: str, answers: dict, business: str, own_site: str) -> None:

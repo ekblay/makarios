@@ -31,9 +31,9 @@ Questions asked: what they are known as (speaker, pastor, public figure); what t
 
 ## 2. Musicians and freelancers
 
-The photography template with different words, so it is cheap: bookings become gigs or projects, packages become rates, shoot fields become event or delivery fields. Build it as a second set of questions and labels on the same apps, not a new app, once the core has no photography wording in it (spec section 3.4).
+**Built and tried on a test site.** It runs on the same engine as personal brand: the Engagement record (a gig or a project), calendar, pipeline, deposits, payments, WhatsApp and the CRM. Only the questions and words differ: what you do, what work you take, your services and rates.
 
-Open: one template for both, or two? Musicians book dates and venues, freelancers sell hours and projects.
+One template for both, since musicians book dates and freelancers book projects, and an engagement covers either. If freelancers who sell hours need something different, that comes later.
 
 ## 3. Hotels and hospitality
 
@@ -53,3 +53,9 @@ Before committing: a compatibility test like the one done for URY (installs on v
 - ERPNext hospitality: https://docs.frappe.io/erpnext/hospitality
 - Kamra: https://cloud.frappe.io/marketplace/apps/kamra
 - ClefinCode Chat: https://cloud.frappe.io/marketplace/apps/clefincode_chat
+
+## Tags, and an idea for later
+
+Templates carry tags (who they suit, what they switch on), and the Templates page filters by them. A tag is only a label for now; the names Photography and Restaurant remain the stored template types, because renaming them would touch customers' records and the test sites.
+
+Thinking out loud, not planned: instead of a template per trade, an AI step could read what a business does and propose which building blocks it needs (bookings record, deposits, orders and kitchen, inbox, website). The safe shape is that it only picks from a fixed list of blocks, the owner confirms the proposal, and the same deterministic setup applies it. The tags and the shared engagement engine are the first step towards blocks.

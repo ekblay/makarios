@@ -55,6 +55,21 @@ const templates: Record<string, Step[]> = {
       { id: "whatsapp", label: "Do you have a WhatsApp Business account?", type: "single", options: ["Yes", "No", "Not sure"] },
     ] },
   ],
+  "Musicians and freelancers": [
+    { title: "What you do", questions: [
+      { id: "craft", label: "What do you do?", type: "multi", options: ["Musician or band", "DJ or MC", "Videographer", "Designer", "Writer or editor", "Developer", "Consultant", "Other"] },
+      { id: "work", label: "What kind of work do you take?", type: "multi", options: ["Gigs and shows", "Studio sessions", "Corporate events", "Weddings and private events", "Projects", "Retainers"] },
+    ] },
+    { title: "Rates and deposits", questions: [
+      { id: "services", label: "Your services and rates", type: "priceList", hint: "For example a two-hour set or a logo design. Add a few. You can change them later.", optional: true },
+      { id: "deposit", label: "What deposit do you take to confirm a booking?", type: "single", options: ["None", "30%", "50%", "Full payment"] },
+    ] },
+    { title: "Payment and conversations", questions: [
+      payments,
+      { id: "channels", label: "Where do people reach you?", type: "multi", options: ["WhatsApp", "Email", "Instagram", "Facebook Messenger", "Phone calls"] },
+      { id: "whatsapp", label: "Do you have a WhatsApp Business account?", type: "single", options: ["Yes", "No", "Not sure"] },
+    ] },
+  ],
   Restaurant: [
     { title: "Your service", questions: [
       { id: "service", label: "How do you serve customers?", type: "multi", options: ["Table service", "Counter and takeaway", "Delivery"] },

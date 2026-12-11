@@ -38,7 +38,7 @@ def find_account(wanted: str) -> tuple[str, dict]:
 def ready_customer(wanted: str) -> dict:
     """The business with this name or owner email, if it has a test template and finished setup."""
     org = find_account(wanted)[1]
-    if org["school"]["type"] not in ("Photography", "Restaurant", "Personal brand"):
+    if org["school"]["type"] not in ("Photography", "Restaurant", "Personal brand", "Musicians and freelancers"):
         sys.exit(f"There is no test setup for the {org['school']['type']} template.")
     if not (org.get("setup") or {}).get("completedAt"):
         sys.exit("This business has not finished the setup questions.")

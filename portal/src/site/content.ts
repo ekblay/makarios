@@ -1,9 +1,11 @@
 import { Calendar, ChefHat, CreditCard, Globe, Inbox, LayoutGrid, Package, Receipt, Users } from "lucide-react";
 
 /** Marketing copy. Describes the planned product, so check it against what ships before launch. */
+/** Tags say who a template suits and what it switches on. A business finds its template by them, not by trade. */
 export const templates = [
   {
     slug: "photography",
+    tags: ["Photography","Bookings","Deposits","Website"],
     name: "Photography",
     signupType: "Photography",
     headline: "Turn more enquiries into confirmed bookings.",
@@ -20,6 +22,7 @@ export const templates = [
   },
   {
     slug: "personal-brand",
+    tags: ["Speakers","Pastors","Public figures","Itinerary","Conversations"],
     name: "Personal brand",
     signupType: "Personal brand",
     headline: "Run your diary and your enquiries from one place.",
@@ -35,7 +38,25 @@ export const templates = [
     questions: ["What are you booked for?", "What do you charge?", "Where do people reach you?"],
   },
   {
+    slug: "musicians-freelancers",
+    tags: ["Musicians", "DJs and MCs", "Freelancers", "Gigs and projects", "Deposits", "Conversations"],
+    name: "Musicians and freelancers",
+    signupType: "Musicians and freelancers",
+    headline: "Know what you are booked for, and get paid for it.",
+    summary: "For musicians, DJs and freelancers who take gigs and projects from people who message them.",
+    journey: ["Enquiry", "Quote", "Deposit", "Booked", "Gig or delivery", "Balance", "Review"],
+    setUp: [
+      "A diary of every gig and project, as a calendar and a pipeline",
+      "A website with an enquiry form",
+      "Your services and rates, ready to quote",
+      "Deposits and balances tracked per booking",
+      "One inbox for enquiries, with WhatsApp and email",
+    ],
+    questions: ["What do you do?", "What are your rates?", "Where do people reach you?"],
+  },
+  {
     slug: "restaurants",
+    tags: ["Restaurants","Cafes","Orders","Kitchen","Stock"],
     name: "Restaurant",
     signupType: "Restaurant",
     headline: "Keep orders, kitchen and cash in step.",
@@ -52,7 +73,7 @@ export const templates = [
   },
 ];
 
-export const laterTemplates = ["Musicians and freelancers", "Hotels and hospitality", "Videography", "Catering", "Decoration", "Makeup", "Event planning", "DJs and MCs", "Cakes and pastry", "Venues"];
+export const laterTemplates = ["Hotels and hospitality", "Videography", "Catering", "Decoration", "Makeup", "Event planning", "Cakes and pastry", "Venues"];
 
 export const capabilities = [
   { icon: Globe, title: "A website of your own", copy: "Show your work, your menu or your packages, and let people reach you from one address." },
@@ -68,7 +89,7 @@ export const capabilities = [
 
 export const faqs = [
   ["Do I need to be technical?", "No. You pick a template and answer a few questions about your business. We set up the rest."],
-  ["My business is not listed yet.", "We are starting with photography, restaurants and personal brands, and will add other trades after those work well."],
+  ["My business is not listed yet.", "We are starting with photography, restaurants, personal brands, and musicians and freelancers, and will add other trades after those work well."],
   ["Do I have to use the website?", "No. The website is optional. The rest of your workspace works without it."],
   ["Where does my customers' money go?", "To your own Paystack account. What you pay for Makarios is billed separately."],
 ];

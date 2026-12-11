@@ -72,6 +72,7 @@ function HeroPreview() {
 function TemplateDetail({ template }: { template: Template }) {
   return (
     <div className="mk-detail">
+      <p className="mk-tags">{template.tags.map(tag => <span key={tag}>{tag}</span>)}</p>
       <ol className="mk-journey">{template.journey.map(step => <li key={step}>{step}</li>)}</ol>
       <div className="mk-detail-grid">
         <div>
@@ -81,7 +82,7 @@ function TemplateDetail({ template }: { template: Template }) {
         <div className="mk-ask">
           <h3>We only ask what we need</h3>
           {template.questions.map((q, i) => <p key={q}><span>{i + 1}</span>{q}</p>)}
-          <Link className="mk-btn" to={`/signup?template=${template.slug}`}>Start with {template.name.toLowerCase()} <ArrowRight /></Link>
+          <Link className="mk-btn" to={`/signup?template=${template.slug}`}>Start with this template <ArrowRight /></Link>
         </div>
       </div>
     </div>
@@ -189,15 +190,24 @@ const PageHero = ({ eyebrow, title, copy }: { eyebrow: string; title: string; co
 );
 
 export function Templates() {
+  const [tag, setTag] = useState("");
+  const tags = [...new Set(templates.flatMap(t => t.tags))].sort();
+  const shown = templates.filter(t => !tag || t.tags.includes(tag));
   return (
     <Layout>
-      <PageHero eyebrow="Templates" title="A head start for the work you do." copy="Three templates to begin with, each built around how that business actually runs." />
+      <PageHero eyebrow="Templates" title="A head start for the work you do." copy="Four templates to begin with. Look for the tags that match your work." />
       <section className="mk-section">
         <div className="mk-wrap">
+          <div className="mk-tagbar" role="group" aria-label="Filter templates by tag">
+            <button aria-pressed={!tag} onClick={() => setTag("")}>All</button>
+            {tags.map(t => <button key={t} aria-pressed={t === tag} onClick={() => setTag(t === tag ? "" : t)}>{t}</button>)}
+          </div>
           <div className="mk-template-cards">
-            {templates.map(t => (
+            {shown.map(t => (
               <Link key={t.slug} to={`/templates/${t.slug}`} className={`mk-template ${t.slug}`}>
-                <span>{t.name}</span><h2>{t.headline}</h2><p>{t.summary}</p><b>See the template <ArrowRight /></b>
+                <span>{t.name}</span><h2>{t.headline}</h2><p>{t.summary}</p>
+                <small className="mk-tags">{t.tags.map(x => <em key={x}>{x}</em>)}</small>
+                <b>See the template <ArrowRight /></b>
               </Link>
             ))}
           </div>
@@ -274,7 +284,7 @@ export function About() {
         <div className="mk-wrap narrow mk-prose">
           <p>A good business should not be held back because its owner does not know how to build a website, set up a system for enquiries, follow up automatically or keep proper records.</p>
           <p>Makarios makes those things ready to use. We make the sensible decisions for each kind of business, so you can spend your time on the work your customers pay you for.</p>
-          <p>We are starting in Ghana, with photographers, restaurants and personal brands.</p>
+          <p>We are starting in Ghana, with photographers, restaurants, speakers and musicians.</p>
         </div>
       </section>
       <FinalCta />

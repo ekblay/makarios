@@ -153,6 +153,12 @@ try{
   assert.equal((await talk({role:"Astronaut"})).status,400,"Only the listed roles are accepted");
   assert.equal((await talk({channels:["WhatsApp","Telegram"]})).status,400,"Only the listed channels are accepted");
   assert.equal((await talk({role:"Pastor or minister",booked:["Conferences"],deposit:"50%",team:"Just me",payments:["Mobile money"],channels:["WhatsApp","Email"],whatsapp:"Yes",website:"Not now"},true)).data.setup.answers.channels.length,2);
+  const band=await call("/api/onboarding",{owner:"Esi Quaye",email:"esi@quayeband.test",school:"Quaye Live",city:"Accra",students:1,type:"Musicians and freelancers",password:"a-long-password",planId:"solo"});
+  const play=(answers:any,finish=false)=>call("/api/setup",{answers,finish},band.cookie);
+  assert.equal((await play({craft:["Astronaut"]})).status,400,"Only the listed crafts are accepted");
+  assert.equal((await play({services:[{name:"Two-hour set",price:0}]})).status,400,"A rate needs a price");
+  const booked=await play({craft:["Musician or band"],work:["Gigs and shows"],services:[{name:"Two-hour set",price:2500}],deposit:"30%",payments:["Mobile money"],channels:["WhatsApp"],whatsapp:"No",website:"Not now"},true);
+  assert.deepEqual(booked.data.setup.answers.services,[{name:"Two-hour set",price:2500}]);
   console.log("Makarios behavioral checks passed");
 }finally{
   server.kill("SIGTERM");

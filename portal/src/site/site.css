@@ -226,3 +226,12 @@ footer.mk-foot{display:block;background:var(--deep);padding:68px 0 34px;margin:0
   .mk-storage{flex-direction:column;align-items:flex-start;padding:24px}
 }
 @media(prefers-reduced-motion:reduce){.mk *{transition:none!important}}
+
+.mk-tags{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:18px 24px 0}
+.mk-tags span,.mk-tags em{font-style:normal;font-size:12px;font-weight:600;border-radius:99px;padding:4px 11px;background:#efe7d4;color:#183f35}
+.mk-template .mk-tags{padding:0 0 22px}
+.mk-template.photography .mk-tags em{background:rgba(248,246,240,.14);color:#f8f6f0}
+.mk-tagbar{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-bottom:30px}
+.mk-tagbar button{padding:8px 16px;border-radius:99px;border:1px solid var(--clay);background:#fff;color:var(--ink);font-weight:600;font-size:13px;cursor:pointer}
+.mk-tagbar button[aria-pressed="true"]{background:var(--laurel);border-color:var(--laurel);color:#fff}
+.mk-template.musicians-freelancers{background:#e3efe6}

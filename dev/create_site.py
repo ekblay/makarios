@@ -17,6 +17,7 @@ from apply_setup import ROOT, apply, encode, find_account, in_bench, load_state,
 APPS = {
     "Photography": ["erpnext", "payments", "frappe_paystack", "crm", "builder"],
     "Restaurant": ["erpnext", "payments", "frappe_paystack", "ury", "builder"],
+    "Musicians and freelancers": ["erpnext", "payments", "frappe_paystack", "crm", "builder", "frappe_whatsapp", "makarios_core"],
     "Personal brand": ["erpnext", "payments", "frappe_paystack", "crm", "builder", "frappe_whatsapp", "makarios_core"],
 }
 

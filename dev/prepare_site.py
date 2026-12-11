@@ -56,8 +56,10 @@ def photography(business: str, abbr: str, email: str) -> None:
 STATUSES = ["Enquiry", "Proposed", "Confirmed", "Completed", "Cancelled"]
 
 
-def personal_brand(business: str, abbr: str, email: str) -> None:
-    """Creates the Engagement record, the itinerary: what a speaker is booked for, where, when and for how much."""
+def engagements(business: str, abbr: str, email: str) -> None:
+    """Creates the Engagement record, the diary: what someone is booked for, where, when and for how much.
+
+    Used for speakers, and for musicians and freelancers, whose gigs and projects have the same shape."""
     frappe.db.set_single_value("FCRM Settings", "currency", "GHS")
     if not frappe.db.exists("DocType", "Engagement"):
         def field(name, kind, label, **more):
@@ -139,7 +141,7 @@ def main(site: str, sent: dict) -> None:
     frappe.set_user("Administrator")
     try:
         abbr = company(sent["business"], sent["owner"], sent["email"])
-        setup = {"Photography": photography, "Restaurant": restaurant, "Personal brand": personal_brand}[sent["template"]]
+        setup = {"Photography": photography, "Restaurant": restaurant, "Personal brand": engagements, "Musicians and freelancers": engagements}[sent["template"]]
         setup(sent["business"], abbr, sent["email"])
         owner_login(site, sent["email"])
         frappe.db.commit()
