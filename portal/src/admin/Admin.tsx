@@ -1,5 +1,5 @@
 import "./admin.css";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Activity, CreditCard, Inbox, LayoutDashboard, LogOut, Settings, Tags, Users } from "lucide-react";
 import { Link, NavLink, Navigate, Route, Routes, useParams } from "react-router-dom";
 import { monthlyTotal } from "../portal/AddOns";
@@ -134,7 +134,19 @@ function Customer({ state, send }: { state: any; send: Send }) {
   const customer = schools.find((c: any) => c.id === id);
   const [planId, setPlanId] = useState(customer?.planId), [note, setNote] = useState("");
   const { busy, error, run } = useAction();
+  const creating = !!customer?.provisioning.building;
+  // the site is created in the background, so ask for news until it finishes
+  useEffect(() => {
+    if (!creating) return;
+    const timer = setInterval(() => { send("/api/state", undefined).catch(() => {}); }, 5000);
+    return () => clearInterval(timer);
+  }, [creating]);
   if (!customer) return <Navigate to="/admin/customers" replace />;
+  const url = customer.provisioning.url;
+  const noSite = !["Photography", "Restaurant"].includes(customer.type) ? `There is no site setup for the ${customer.type} template yet.`
+    : !customer.setup?.completedAt ? "The site can be created once they finish the setup questions."
+    : !state.admin.canBuildSites ? "Sites can only be created from the development portal." : "";
+  const createSite = () => run(() => send("/api/admin/site", { orgId: id }));
   const act = (action: string, value?: unknown) => run(() => send("/api/admin/action", { action, id, value }));
   const suspended = customer.accountStatus === "SUSPENDED";
   const siteSuspended = customer.workspaceStatus === "SUSPENDED";
@@ -174,12 +186,18 @@ function Customer({ state, send }: { state: any; send: Send }) {
             <div><dt>Account</dt><dd><Badge value={customer.accountStatus} /></dd></div>
             <div><dt>Site setup</dt><dd><Badge value={customer.provisioning.status} /></dd></div>
             <div><dt>Site</dt><dd><Badge value={customer.workspaceStatus} /></dd></div>
+            {url && <div><dt>Address</dt><dd><a href={url} target="_blank" rel="noreferrer">{url.replace("http://", "")}</a></dd></div>}
             <div><dt>Domain</dt><dd>{customer.domain}</dd></div>
             <div><dt>Storage bought</dt><dd>{storageGb(customer, config)} GB</dd></div>
             <div><dt>Last backup</dt><dd>Not connected yet</dd></div>
           </dl>
+          {creating && <p className="ad-hint" role="status">Creating the site. This takes a few minutes, and you can leave this page.</p>}
+          {!creating && customer.siteError && <p className="ad-error" role="alert">{customer.siteError}</p>}
+          {!creating && noSite && <p className="ad-hint">{noSite}</p>}
           <div className="ad-actions">
-            {customer.provisioning.status !== "READY" && <button className="ad-btn solid" disabled={busy} onClick={() => run(() => send("/api/provision/retry", { orgId: id }))}>Run site setup</button>}
+            {!creating && !noSite && (url
+              ? <Confirm label="Apply answers again" question="Overwrite their site settings with their answers?" disabled={busy} onConfirm={createSite} />
+              : <button className="ad-btn solid" disabled={busy} onClick={createSite}>Create site</button>)}
             <Confirm label={siteSuspended ? "Resume site" : "Suspend site"} question={`${siteSuspended ? "Resume" : "Suspend"} the site?`} danger={!siteSuspended} disabled={busy} onConfirm={() => act("toggle_workspace")} />
             <Confirm label={suspended ? "Reactivate account" : "Suspend account"} question={suspended ? "Let them sign in again?" : "Block all sign-ins?"} danger={!suspended} disabled={busy} onConfirm={() => act("toggle_school")} />
           </div>

@@ -4,7 +4,7 @@ import fs from "node:fs";
 
 const port=3101,dbPath="/tmp/makarios-test.db";
 if(fs.existsSync(dbPath))fs.unlinkSync(dbPath);
-const server=spawn("node",["--import","tsx","server.ts"],{env:{...process.env,PORT:String(port),DB_PATH:dbPath,SESSION_SECRET:"test-secret"},stdio:["ignore","pipe","pipe"]});
+const server=spawn("node",["--import","tsx","server.ts"],{env:{...process.env,PORT:String(port),DB_PATH:dbPath,SESSION_SECRET:"test-secret",SITE_SCRIPT:"tests/fake_site.py"},stdio:["ignore","pipe","pipe"]});
 const base=`http://127.0.0.1:${port}`;
 const wait=()=>new Promise<void>((resolve,reject)=>{
   const timer=setTimeout(()=>reject(new Error("Server did not start")),10000);
@@ -120,6 +120,26 @@ try{
   assert.equal((await setup({kitchen:""})).status,400,"A finished setup cannot lose a required answer");
   const seen=(await call("/api/state",undefined,admin.cookie)).data.admin.schools.find((x:any)=>x.name==="Efua Chop Bar");
   assert.equal(seen.setup.answers.stock,"Yes","Staff can read the answers");
+
+  const createSite=(orgId:string,cookie=admin.cookie)=>call("/api/admin/site",{orgId},cookie);
+  const settled=async(id:string)=>{for(let i=0;i<50;i++){const site=found((await call("/api/state",undefined,admin.cookie)).data,id);if(!site.provisioning.building)return site;await new Promise(r=>setTimeout(r,100))}throw new Error("Site setup never finished")};
+  assert.equal((await createSite(seen.id,newcomer.cookie)).status,403,"Customers cannot create sites");
+  assert.equal((await createSite(sika.id)).status,400,"Sites need finished setup answers");
+  const started=await createSite(seen.id);
+  assert.equal(started.status,202);
+  assert.equal((await createSite(seen.id)).status,409,"One site at a time");
+  const made=await settled(seen.id);
+  assert.equal(made.provisioning.url,"http://efua-chop-bar.localhost:8000");
+  assert.equal(made.provisioning.status,"READY");
+  assert.equal((await call("/api/provision/retry",{},newcomer.cookie)).status,409,"The demo retry cannot touch a real site");
+  await act("add_note",seen.id,"fail the next run");
+  await createSite(seen.id);
+  const broken=await settled(seen.id);
+  assert.equal(broken.provisioning.status,"FAILED");
+  assert.equal(broken.siteError,"Stopped while installing the apps.");
+  assert.equal(broken.provisioning.url,made.provisioning.url,"An earlier site stays listed");
+  const theirs=(await call("/api/state",undefined,newcomer.cookie)).data;
+  assert.ok(!theirs.notes&&!theirs.siteError,"Staff notes and errors stay with staff");
 
   console.log("Makarios behavioral checks passed");
 }finally{

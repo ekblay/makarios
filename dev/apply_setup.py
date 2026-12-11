@@ -7,6 +7,7 @@ Reads the portal's development database and changes only the local test sites.
 
 import base64
 import json
+import os
 import sqlite3
 import subprocess
 import sys
@@ -16,7 +17,8 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def load_state() -> dict:
-    db = sqlite3.connect(f"file:{ROOT / 'portal' / 'makarios.db'}?mode=ro", uri=True)
+    path = os.environ.get("DB_PATH") or ROOT / "portal" / "makarios.db"
+    db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     return json.loads(db.execute("select data from app_state where id = 1").fetchone()[0])
 
 

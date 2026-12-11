@@ -57,6 +57,8 @@ Creates a new site named after the business (for example `bright-frame.localhost
 python3 dev/create_site.py "Bright Frame"
 ```
 
+In the portal, **Create site** on a customer's page in the admin console runs the same command. It only works with the portal running in development on the machine that has the containers.
+
 Restaurant dishes are sold without counting stock, and the till takes payment without printing a bill first.
 
 ## Stop, start, remove

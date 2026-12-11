@@ -1,13 +1,16 @@
 import express from "express";
 import Database from "better-sqlite3";
 import path from "node:path";
+import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { createHmac, scryptSync, timingSafeEqual } from "node:crypto";
 import { developmentServices } from "./src/services";
 import { cleanAnswer, isAnswered, stepsFor } from "./src/onboarding/questions";
 
 const app = express();
-const db = new Database(process.env.DB_PATH||"makarios.db");
+const here=path.dirname(fileURLToPath(import.meta.url));
+const dbPath=path.resolve(process.env.DB_PATH||"makarios.db");
+const db = new Database(dbPath);
 if(process.env.NODE_ENV==="production"&&!process.env.SESSION_SECRET)throw new Error("SESSION_SECRET is required in production");
 const secret = process.env.SESSION_SECRET || "development-only-change-me";
 const demoMode=process.env.NODE_ENV!=="production"||process.env.DEMO_MODE==="true";
@@ -62,6 +65,8 @@ migrated.globalAudit??=initial.globalAudit;
 if(demoMode&&initial.orgs.rising&&!migrated.orgs.rising)migrated.orgs.rising=initial.orgs.rising;
 migrated.config.blueprints??=initial.config.blueprints;
 for(const org of Object.values(migrated.orgs) as any[]){org.training??=schoolData().training;org.integrations??=schoolData().integrations;org.school.subscriptionStatus??="TRIAL";org.school.accountStatus??="ACTIVE";org.school.workspaceStatus??="ACTIVE";org.school.monthlyPrice??=migrated.config.plans[0].price;org.school.currency??="GHS";org.school.metrics??={feesCollected:0,feesAmount:0,applications:0,parentRequests:0};org.school.dataMode??="SAMPLE"}
+// a job cannot outlive the server that was watching it
+for(const org of Object.values(migrated.orgs) as any[])if(org.provisioning?.building){org.provisioning={...org.provisioning,building:false,status:"FAILED",message:"Workspace setup needs attention"};org.siteError="The portal restarted while the site was being created. Run it again."}
 write(migrated);
 const sign = (email:string) => {
   const payload=Buffer.from(JSON.stringify({email,exp:Date.now()+86400000})).toString("base64url");
@@ -79,8 +84,9 @@ const session = (req:any) => {
 };
 const view = (store:any,email:string) => {
   const user=store.users[email]; const data=user.orgId?store.orgs[user.orgId]:(Object.values(store.orgs)[0]||{school:{},provisioning:{},notifications:[],team:[],support:[],integrations:[],training:[],audit:[]});
-  const admin=user.role==="ADMIN"?{schools:Object.entries(store.orgs).map(([id,value]:any)=>({id,...value.school,provisioning:value.provisioning,addOns:value.addOns||{},setup:value.setup,notes:value.notes||[],audit:value.audit||[],owner:value.team?.[0]?.name,users:value.team?.length||1})),config:store.config,paymentEvents:store.paymentEvents,globalAudit:store.globalAudit,support:Object.entries(store.orgs).flatMap(([orgId,value]:any)=>value.support.map((ticket:any)=>({...ticket,orgId,school:value.school.name})))}:undefined;
-  return {...data,session:{name:user.name,email:user.email,role:user.role},catalog:store.config,admin};
+  const admin=user.role==="ADMIN"?{schools:Object.entries(store.orgs).map(([id,value]:any)=>({id,...value.school,provisioning:value.provisioning,addOns:value.addOns||{},setup:value.setup,notes:value.notes||[],siteError:value.siteError,audit:value.audit||[],owner:value.team?.[0]?.name,users:value.team?.length||1})),canBuildSites,config:store.config,paymentEvents:store.paymentEvents,globalAudit:store.globalAudit,support:Object.entries(store.orgs).flatMap(([orgId,value]:any)=>value.support.map((ticket:any)=>({...ticket,orgId,school:value.school.name})))}:undefined;
+  const {notes:_notes,siteError:_siteError,...shared}=data;
+  return {...(user.role==="ADMIN"?data:shared),session:{name:user.name,email:user.email,role:user.role},catalog:store.config,admin};
 };
 const requireUser=(req:any,res:any,next:any)=>{
   const email=session(req);if(!email)return res.status(401).json({error:"Please sign in"});
@@ -91,7 +97,7 @@ const requireUser=(req:any,res:any,next:any)=>{
 const validEmail=(x:any)=>typeof x==="string"&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)&&x.length<160;
 const text=(x:any,min=2,max=120)=>typeof x==="string"&&x.trim().length>=min&&x.trim().length<=max;
 
-app.get("/api/state",(req:any,res)=>{const s=read(),email=session(req);if(email&&s.users[email]){const user=s.users[email];if(user.orgId&&s.orgs[user.orgId]?.school.accountStatus==="SUSPENDED")return res.status(423).json({error:"This account is suspended. Contact Makarios support."});return res.json(view(s,email))}const demo=demoMode?s.orgs.crestfield:{school:{},provisioning:{},notifications:[],team:[],support:[],integrations:[],training:[],audit:[]};res.json({...demo,session:null,catalog:s.config,demoMode})});
+app.get("/api/state",(req:any,res)=>{const s=read(),email=session(req);if(email&&s.users[email]){const user=s.users[email];if(user.orgId&&s.orgs[user.orgId]?.school.accountStatus==="SUSPENDED")return res.status(423).json({error:"This account is suspended. Contact Makarios support."});return res.json(view(s,email))}const {notes:_notes,siteError:_siteError,...sample}=s.orgs.crestfield||{};const demo=demoMode?sample:{school:{},provisioning:{},notifications:[],team:[],support:[],integrations:[],training:[],audit:[]};res.json({...demo,session:null,catalog:s.config,demoMode})});
 app.post("/api/login",(req,res)=>{
   const s=read(),email=String(req.body.email||"").toLowerCase(),user=s.users[email];
   const supplied=req.body.password||"";
@@ -111,10 +117,59 @@ app.post("/api/onboarding",(req,res)=>{
   s.users[mail]={name:owner.trim(),email:mail,role:"OWNER",passwordHash:hash(password,mail),orgId};s.orgs[orgId]=data;write(s);
   res.setHeader("Set-Cookie",`mk_session=${sign(mail)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400${process.env.NODE_ENV==="production"?"; Secure":""}`);res.status(201).json(view(s,mail));
 });
+// Sites are created by the script in dev/, in the Docker containers on this machine, so only in development.
+const canBuildSites=process.env.NODE_ENV!=="production";
+const siteScript=process.env.SITE_SCRIPT||path.resolve(here,"../dev/create_site.py");
+const siteTemplates=["Photography","Restaurant"];
+let building=false; // one at a time: creating a site is heavy
+/** A site name from the business name that no other business or shared test site holds. */
+const siteName=(store:any,orgId:string)=>{
+  const base=store.orgs[orgId].school.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"")||"business";
+  const taken=new Set(["photo","restaurant",...Object.entries(store.orgs).filter(([id])=>id!==orgId).map(([,o]:any)=>o.site)]);
+  let name=base;for(let n=2;taken.has(name);n++)name=`${base}-${n}`;
+  return name;
+};
+const finishSite=(orgId:string,url:string|undefined,failure:string)=>{
+  const s=read(),org=s.orgs[orgId];if(!org)return;
+  const kept=org.provisioning.url;
+  org.provisioning=url?{status:"READY",progress:100,message:"Your workspace is ready",url}:{status:"FAILED",progress:0,message:"Workspace setup needs attention",...(kept?{url:kept}:{})};
+  org.siteError=url?undefined:failure;if(url)org.school.workspace="Ready";
+  const entry={id:Date.now(),action:url?"Site set up":"Site setup failed",actor:"System",time:new Date().toISOString(),orgId,school:org.school.name};
+  org.audit.unshift(entry);s.globalAudit.unshift(entry);write(s);
+};
+const buildSite=(orgId:string,email:string)=>{
+  building=true;
+  let output="",errors="",done=false;
+  const finish=(url?:string,failure="")=>{if(done)return;done=true;building=false;finishSite(orgId,url,failure)};
+  const child=spawn("python3",[siteScript,email],{env:{...process.env,DB_PATH:dbPath,PYTHONUNBUFFERED:"1"},stdio:["ignore","pipe","pipe"]});
+  child.stdout.on("data",data=>{output=(output+data).slice(-20000)});
+  child.stderr.on("data",data=>{errors=(errors+data).slice(-20000)});
+  child.on("error",error=>{console.error(error);finish(undefined,"The site command could not be started.")});
+  child.on("close",code=>{
+    const url=code===0?output.match(/Ready: (http\S+)/)?.[1]:undefined;
+    if(!url)console.error(`Site setup for ${orgId} failed (exit ${code})\n${output}\n${errors}`);
+    finish(url,errors.trim().split("\n").pop()?.slice(0,300)||"Site setup did not finish.");
+  });
+};
+app.post("/api/admin/site",requireUser,(req:any,res)=>{
+  const s=read(),user=s.users[req.email];if(user.role!=="ADMIN")return res.status(403).json({error:"Administrator access required"});
+  if(!canBuildSites)return res.status(400).json({error:"Sites can only be created from the development portal"});
+  const orgId=String(req.body.orgId||""),org=s.orgs[orgId];if(!org)return res.status(404).json({error:"Business not found"});
+  if(!siteTemplates.includes(org.school.type))return res.status(400).json({error:`There is no site setup for the ${org.school.type} template yet`});
+  if(!org.setup?.completedAt)return res.status(400).json({error:"This business has not finished the setup questions"});
+  const email=Object.keys(s.users).find(key=>s.users[key].orgId===orgId);if(!email)return res.status(400).json({error:"This business has no owner account"});
+  if(building)return res.status(409).json({error:"Another site is being set up. Try again when it finishes."});
+  org.site??=siteName(s,orgId);org.siteError=undefined;
+  org.provisioning={status:"IN_PROGRESS",progress:50,message:"Creating your workspace",building:true,...(org.provisioning.url?{url:org.provisioning.url}:{})};
+  const entry={id:Date.now(),action:"Site setup started",actor:user.name,time:new Date().toISOString(),orgId,school:org.school.name};
+  org.audit.unshift(entry);s.globalAudit.unshift(entry);write(s);
+  buildSite(orgId,email);res.status(202).json(view(s,req.email));
+});
 app.post("/api/provision/retry",requireUser,async(req:any,res)=>{
   const s=read(),user=s.users[req.email];if(!["OWNER","ADMIN"].includes(user.role))return res.status(403).json({error:"Not permitted"});
   const orgId=user.role==="ADMIN"&&req.body.orgId?s.orgs[req.body.orgId]?req.body.orgId:null:user.orgId;if(!orgId)return res.status(404).json({error:"Business not found"});
   if(user.role==="OWNER"&&s.orgs[orgId].school.workspaceStatus==="SUSPENDED")return res.status(423).json({error:"This workspace is suspended. Contact Makarios support."});
+  if(s.orgs[orgId].site)return res.status(409).json({error:"Makarios is setting up your site"});
   const data=s.orgs[orgId],job=await developmentServices.provisioning.provision({organizationId:orgId,blueprintId:"school-gh"}),result=await developmentServices.provisioning.getStatus(job.jobId);data.provisioning={status:result.status.toUpperCase(),progress:100,message:"Your workspace is ready",jobId:job.jobId,provider:developmentServices.provisioning.mode};data.school.workspace="Ready";const event={id:Date.now(),action:"Development workspace setup completed",actor:user.name,time:"Just now"};data.audit.unshift(event);s.globalAudit.unshift({...event,school:data.school.name});write(s);res.json(view(s,req.email));
 });
 const validPrice=(x:any)=>typeof x==="number"&&Number.isFinite(x)&&x>0&&x<=100000;
@@ -243,6 +298,6 @@ app.post("/api/training",requireUser,(req:any,res)=>{
 });
 
 app.use((err:any,_req:any,res:any,_next:any)=>{console.error(err);res.status(500).json({error:"Something went wrong. Please try again."})});
-if(process.env.NODE_ENV==="production"){const root=path.dirname(fileURLToPath(import.meta.url));app.use(express.static(path.join(root,"dist")));app.use((_req,res)=>res.sendFile(path.join(root,"dist","index.html")))}
+if(process.env.NODE_ENV==="production"){app.use(express.static(path.join(here,"dist")));app.use((_req,res)=>res.sendFile(path.join(here,"dist","index.html")))}
 const port=Number(process.env.PORT||3001);
 app.listen(port,process.env.HOST||"0.0.0.0",()=>console.log(`Makarios API listening on port ${port}`));
