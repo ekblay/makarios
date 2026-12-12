@@ -76,3 +76,14 @@ Syncing with Booking.com and similar is out of scope.
 Templates carry tags (who they suit, what they switch on), and the Templates page filters by them. Photography and Restaurant were renamed to Creative services and Food and drink, so a videographer or a cafe does not think the template is not for them. The shared test sites keep their host names, photo.localhost and restaurant.localhost.
 
 Thinking out loud, not planned: instead of a template per trade, an AI step could read what a business does and propose which building blocks it needs (bookings record, deposits, orders and kitchen, inbox, website). The safe shape is that it only picks from a fixed list of blocks, the owner confirms the proposal, and the same deterministic setup applies it. The tags and the shared engagement engine are the first step towards blocks.
+
+## Whole-suite check, 12 Dec 2026
+
+Passed: portal typecheck, build and behavioural checks; 11 `makarios_core` tests; all seven test sites answer; a full stay on the hotel site (book, check in early, two Mobile Money payments, check out) goes through at 3 nights x 720 with 20% tax, then rolled back.
+
+Found, not fixed:
+- The hotel's public page shows `{city}` in the page title and "null, null" under Location, because the setup never asks for a city or address. Add both to the hotel questions.
+- Kamra seeds a ₵5,000 refundable security deposit on every room booking. That is far too high for a guest house. Ask for it, or set it to 0 by default.
+- At check-in the folio shows no charges and a zero balance, but check-out still insists on the full stay being paid, so the folio screen and the check-out check disagree. Needs a look at how Kamra posts room charges (night audit?) before a hotel relies on the folio view.
+- An early arrival re-prices the stay and needs `confirm_price=1`. Fine for staff, but the desk screen must show it.
+- The portal running in the preview predates the hotel admin edits and needs a restart.
