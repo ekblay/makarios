@@ -90,6 +90,8 @@ If the customer's registrar offers it, they can instead use a **CNAME** from `ww
 
 Email on the domain (for example `hello@sunrisestay.com`) is a separate service and is not covered here.
 
+For the production server, see [docs/deploy-plan.md](../docs/deploy-plan.md).
+
 ## Stop, start, remove
 
 ```bash

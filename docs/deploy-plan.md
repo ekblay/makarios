@@ -1,0 +1,92 @@
+# Deploy plan: Makarios on DigitalOcean
+
+Written 12 Dec 2026. Nothing here is built on a server yet. Everything below runs today only on the developer laptop.
+
+## The shape
+
+One server first. Customers do not get a server each. Each customer gets a **site**: its own database, its own address, its own users, sharing the server's code.
+
+On the server:
+
+- **nginx** takes all web traffic, handles HTTPS, and sends each request to the right place by domain name.
+- **Makarios portal** (Node): signup, admin console, plan records (SQLite).
+- **Frappe bench**: one site per customer, shared code.
+- **MariaDB**: one database per site.
+- **Redis**: cache and job queues.
+- **Backups** go to storage outside the server (DigitalOcean Spaces).
+
+Scaling later: a bigger server first, then a second server that takes new customers. Move a site between servers with `bench backup` and restore.
+
+## How a new customer's site is made
+
+1. Customer signs up in the portal, picks a template and answers the questions.
+2. Admin presses Create site (later: automatic after payment).
+3. `bench new-site`, install the template's apps, apply the answers, send the owner a set-password link.
+4. Site is live at `<name>.<our domain>`. A customer's own domain is pointed later (see `dev/README.md`, "Pointing a customer's own domain").
+
+## What the user must do
+
+- [ ] Create the droplet: Ubuntu LTS, at least 4 GB RAM, with a backup option on.
+- [ ] Give SSH access (add a public key) or an API token.
+- [ ] Choose the main domain for customer sites and point a wildcard `*.domain` A record at the droplet.
+- [ ] Create a DigitalOcean Spaces bucket and keys for backups.
+- [ ] Choose an email sender (see "Email" below) and share its credentials.
+
+## Work to do, in order
+
+### 1. Server base
+- [ ] Firewall: allow only 22, 80, 443. SSH by key only, no root password login.
+- [ ] Install system packages, MariaDB, Redis, Node, nginx.
+- [ ] Create a non-root user to run the bench and portal.
+
+### 2. Bench
+- [ ] Install bench, Frappe v16, ERPNext and the template apps at the versions in `dev/`.
+- [ ] Install `makarios_core`.
+- [ ] Production mode: supervisor processes (web, workers, scheduler), nginx config from `bench setup nginx`.
+- [ ] Wildcard HTTPS certificate for `*.domain` (DNS challenge), renewal automated.
+
+### 3. Portal
+- [ ] Build the portal and run it under a process manager (systemd) behind nginx.
+- [ ] Production secrets in environment variables, not in the repo.
+- [ ] Replace the Docker-based `create_site.py` with a version that runs bench commands directly on the server. Test it by making a real site end to end.
+- [ ] Remove all dev test passwords and seed data.
+
+### 4. Backups
+- [ ] Nightly `bench backup --with-files` for every site, copied to Spaces.
+- [ ] Keep portal `makarios.db` in the same backup.
+- [ ] Restore test: rebuild one site from a backup on a clean bench and confirm it opens.
+
+### 5. Email
+- [ ] Pick a sender (a transactional email service). Set SPF and DKIM on our domain.
+- [ ] Wire it into the bench (password links, receipts, booking confirmations).
+- [ ] Customers' own sending domains are out of scope for now.
+
+### 6. Payments
+- [ ] Paystack: each hotel enters its own keys. Webhook address is `https://<site address>/...`, which the server provides.
+- [ ] Test with Paystack test keys before any live key.
+- [ ] Billing for Makarios subscriptions is a separate piece (below).
+
+### 7. Subscriptions and storage limits (not built)
+- [ ] Decide how customers pay us (Paystack subscriptions or invoices).
+- [ ] Portal records the plan today but nothing charges or enforces it.
+- [ ] Measure storage per site; warn then restrict at the plan limit.
+- [ ] Suspend a site on non-payment (disable, do not delete).
+
+### 8. Operations
+- [ ] Uptime check on the portal and one site; alert by email or phone.
+- [ ] Disk, memory and database size alerts.
+- [ ] Monthly security updates and a written upgrade routine for Frappe.
+- [ ] Measure memory per site on the real server, then set how many customers fit per server.
+
+### 9. Before the first real customer
+- [ ] Accountant confirms Ghana tax settings (15% VAT, 2.5% NHIL, 2.5% GETFund) for hotels.
+- [ ] Hotel template: apply the remaining answers (booking, food, housekeeping), tourism levy rate, then remove the "being built" label.
+- [ ] Kamra: do not rebrand a modified copy (trademark).
+- [ ] Look into the console error "An unknown error occurred when fetching the script" on the Kamra booking page.
+- [ ] Terms of service and privacy notice for customers.
+
+## Known risks
+
+- Shared server: one busy customer can slow the others.
+- Domain pointing is manual until automated; each takes a few minutes plus waiting for DNS.
+- One server is a single point of failure until a second one exists. Backups and a tested restore are what protect us meanwhile.
