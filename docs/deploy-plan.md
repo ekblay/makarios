@@ -24,10 +24,13 @@ Scaling later: a bigger server first, then a second server that takes new custom
 3. `bench new-site`, install the template's apps, apply the answers, send the owner a set-password link.
 4. Site is live at `<name>.<our domain>`. A customer's own domain is pointed later (see `dev/README.md`, "Pointing a customer's own domain").
 
+## Server created
+
+12 Dec 2026: droplet `makarios-1` (Amsterdam, ams3; 2 vCPU, 4 GB, 80 GB, Ubuntu 24.04, weekly backups on), address 178.62.198.117, tag `makarios`. SSH key `~/.ssh/makarios_do` on the developer laptop, registered as `makarios-deploy`. About $28.80 a month.
+
 ## What the user must do
 
-- [ ] Create the droplet: Ubuntu LTS, at least 4 GB RAM, with a backup option on.
-- [ ] Give SSH access (add a public key) or an API token.
+- [x] Create the droplet and SSH key (done 12 Dec).
 - [ ] Choose the main domain for customer sites and point a wildcard `*.domain` A record at the droplet.
 - [ ] Create a DigitalOcean Spaces bucket and keys for backups.
 - [ ] Choose an email sender (see "Email" below) and share its credentials.
