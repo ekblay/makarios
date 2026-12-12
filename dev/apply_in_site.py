@@ -224,11 +224,19 @@ def hotels_and_stays(answers: dict, business: str, company: str, abbr: str) -> s
     else:
         made = setup_property({"property": prop, "room_types": room_types, "rooms": rooms})
         print(f"  property: {made['property']}, {made['room_types']} room types, {made['rooms']} rooms")
+    # Kamra seeds a large security deposit, so it is always set from the answer, never left at its default
+    place = {"security_deposit_amount": answers.get("securityDeposit") or 0}
+    if answers.get("city"):
+        place["city"] = answers["city"]
+    if answers.get("address"):
+        place["address_line"] = answers["address"]
+    frappe.db.set_value("Property", business, place)
+    print(f"  property details set: {', '.join(sorted(place))}")
     percent = DEPOSITS.get(answers.get("deposit"))
     if percent:
         frappe.db.set_value("Property", business, "deposit_pct", percent)
         print(f"  deposit to confirm a stay: {percent}%")
-    return {"kind", "rooms", "roomTypes", "payments", "deposit"}
+    return {"kind", "address", "rooms", "roomTypes", "payments", "deposit", "securityDeposit"}
 
 
 # the template a customer chose, the shared test site for it (none for newer templates) and what applies the answers
@@ -255,7 +263,7 @@ def main(template: str, answers: dict, business: str, own_site: str) -> None:
         frappe.clear_cache()
     finally:
         frappe.destroy()
-    print("  not applied yet:", ", ".join(sorted(set(answers) - used)) or "none")
+    print("  not applied yet:", ", ".join(sorted(set(answers) - used - {"city"})) or "none")
 
 
 sent = json.loads(base64.b64decode(sys.argv[2]))

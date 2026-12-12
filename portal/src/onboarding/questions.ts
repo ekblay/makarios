@@ -73,12 +73,14 @@ const templates: Record<string, Step[]> = {
   "Hotels and stays": [
     { title: "Your property", questions: [
       { id: "kind", label: "What kind of place is it?", type: "single", options: ["Hotel", "Guest house", "Lodge or resort", "Short-term rental"] },
+      { id: "address", label: "Street address", type: "text", hint: "Shown to guests on your booking page.", optional: true },
       { id: "rooms", label: "How many rooms or units do you have?", type: "number" },
       { id: "roomTypes", label: "Your room types and nightly rates", type: "priceList", hint: "For example a standard double or a family suite. Add a few. You can change them later.", optional: true },
     ] },
     { title: "Guests and payment", questions: [
       { id: "booking", label: "How do guests book?", type: "multi", options: ["Phone and WhatsApp", "Walk-in", "Our own website", "Booking sites"] },
       { id: "deposit", label: "What deposit do you take to confirm a stay?", type: "single", options: ["None", "30%", "50%", "Full payment"] },
+      { id: "securityDeposit", label: "Refundable security deposit per booking, in cedis", type: "number", hint: "Held against damage and handed back at check-out. Enter 0 for none." },
       payments,
     ] },
     { title: "Services", questions: [

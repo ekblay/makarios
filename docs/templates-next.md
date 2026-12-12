@@ -81,9 +81,9 @@ Thinking out loud, not planned: instead of a template per trade, an AI step coul
 
 Passed: portal typecheck, build and behavioural checks; 11 `makarios_core` tests; all seven test sites answer; a full stay on the hotel site (book, check in early, two Mobile Money payments, check out) goes through at 3 nights x 720 with 20% tax, then rolled back.
 
-Found, not fixed:
-- The hotel's public page shows `{city}` in the page title and "null, null" under Location, because the setup never asks for a city or address. Add both to the hotel questions.
-- Kamra seeds a ₵5,000 refundable security deposit on every room booking. That is far too high for a guest house. Ask for it, or set it to 0 by default.
-- At check-in the folio shows no charges and a zero balance, but check-out still insists on the full stay being paid, so the folio screen and the check-out check disagree. Needs a look at how Kamra posts room charges (night audit?) before a hotel relies on the folio view.
-- An early arrival re-prices the stay and needs `confirm_price=1`. Fine for staff, but the desk screen must show it.
-- The portal running in the preview predates the hotel admin edits and needs a restart.
+Found, and what happened (fixed 12 Dec):
+- Page title showed `{city}` and Location "null, null": the hotel now takes its city from signup and asks for a street address (optional). The title reads "in Cape Coast". With no address given, Kamra still prints "Cape Coast, null", so the address should be filled in.
+- The ₵5,000 default security deposit: the hotel now answers "Refundable security deposit per booking" (0 = none) and the answer is always written, so Kamra's default never survives. The deposit line is gone from the booking page.
+- Folio showed no charges at check-in: not a defect. Kamra posts each night at night audit and posts any remaining nights at check-out, so the folio fills in later. The desk's check-out sheet uses the same figure as the check-out check, so staff should read that, not the folio, before departure.
+- An early arrival re-prices the stay and needs `confirm_price=1`: Kamra's own rule, left alone. The desk screen shows it.
+- The portal running in the preview predates the hotel edits and needs a restart (not done yet).

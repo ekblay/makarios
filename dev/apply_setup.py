@@ -61,7 +61,7 @@ def in_bench(command: str, script: str = "") -> None:
 
 def apply(org: dict, site: str = "") -> None:
     """Applies the answers to a site, or to the shared test site for the template."""
-    payload = encode({"business": org["school"]["name"], "answers": org["setup"]["answers"]})
+    payload = encode({"business": org["school"]["name"], "answers": {**org["setup"]["answers"], "city": org["school"].get("city", "")}})
     in_bench(f"cd sites && ../env/bin/python - '{org['school']['type']}' {payload} {site}", "apply_in_site.py")
 
 

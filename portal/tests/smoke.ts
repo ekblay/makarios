@@ -163,8 +163,10 @@ try{
   const stay=(answers:any,finish=false)=>call("/api/setup",{answers,finish},inn.cookie);
   assert.equal((await stay({kind:"Castle"})).status,400,"Only the listed kinds of place are accepted");
   assert.equal((await stay({roomTypes:[{name:"Double",price:0}]})).status,400,"A room type needs a nightly rate");
-  const rooms=await stay({kind:"Guest house",rooms:12,roomTypes:[{name:"Double",price:350}],booking:["Walk-in"],deposit:"30%",payments:["Mobile money"],food:"No",housekeeping:"Yes",website:"Not now"},true);
+  assert.equal((await stay({securityDeposit:-5})).status,400,"A security deposit cannot be negative");
+  const rooms=await stay({kind:"Guest house",address:"12 Coast Road",securityDeposit:0,rooms:12,roomTypes:[{name:"Double",price:350}],booking:["Walk-in"],deposit:"30%",payments:["Mobile money"],food:"No",housekeeping:"Yes",website:"Not now"},true);
   assert.equal(rooms.data.setup.answers.rooms,12);
+  assert.equal(rooms.data.setup.answers.address,"12 Coast Road");
   console.log("Makarios behavioral checks passed");
 }finally{
   server.kill("SIGTERM");
