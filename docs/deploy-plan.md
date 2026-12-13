@@ -38,9 +38,10 @@ Scaling later: a bigger server first, then a second server that takes new custom
 ## Work to do, in order
 
 ### 1. Server base
-- [ ] Firewall: allow only 22, 80, 443. SSH by key only, no root password login.
-- [ ] Install system packages, MariaDB, Redis, Node, nginx.
-- [ ] Create a non-root user to run the bench and portal.
+- [x] Firewall: allow only 22, 80, 443 (done 13 Dec). SSH by key only, password login off. fail2ban and automatic security updates on.
+- [x] Non-root user `makarios` with sudo, key login (done 13 Dec).
+- [x] Redis 7 and nginx installed, listening and running. Redis and MariaDB listen on the server only.
+- [ ] MariaDB 11.8 to match dev (the Ubuntu package is 10.11, wrong version, database still empty so it can be swapped), Node 24, Python 3.14.
 
 ### 2. Bench
 - [ ] Install bench, Frappe v16, ERPNext and the template apps at the versions in `dev/`.
