@@ -48,7 +48,9 @@ Scaling later: a bigger server first, then a second server that takes new custom
 ### 2. Bench
 - [x] Bench at `/home/makarios/frappe-bench` with the same versions as dev (done 13 Dec): frappe 16.65.0, erpnext 16.63.0, payments 16.0.2, crm 16.8.0, builder 1.40.1, ury, frappe_paystack, frappe_whatsapp and kamra 2.8.9, all at the dev commits.
 - [x] `makarios_core` copied from the laptop (the repo is not pushed) and linked into the bench. Until the repo is pushed, updates are copied by hand.
-- [ ] Create a throwaway site on the server and run the checks from dev against it.
+- [x] Throwaway site on the server (13 Dec): company setup, Kamra and `makarios_core` installed, 11 `makarios_core` tests passed, login and `/kamra/book` answered 200. Memory use with one site served: 1.1 GB of 3.8 GB. Site deleted afterwards.
+- [ ] Production mode: supervisor processes and nginx for the bench.
+- [ ] Note: `dev/prepare_site.py` runs its setup the moment it is imported; the server check had to read it as text. Worth a `__main__` guard when provisioning is rewritten.
 - [ ] Production mode: supervisor processes (web, workers, scheduler), nginx config from `bench setup nginx`.
 - [ ] Wildcard HTTPS certificate for `*.domain` (DNS challenge), renewal automated.
 
