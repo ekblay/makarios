@@ -42,12 +42,13 @@ Scaling later: a bigger server first, then a second server that takes new custom
 - [x] Non-root user `makarios` with sudo, key login (done 13 Dec).
 - [x] Redis 7 and nginx installed, listening and running. Redis and MariaDB listen on the server only.
 - [x] MariaDB 11.8 (utf8mb4, local only) and Node 24 with yarn installed (done 13 Dec), matching dev.
-- [ ] Python 3.14 (installed with the bench in step 2).
-- [ ] MariaDB root password and a reboot check (kernel updates are pending).
+- [x] Python 3.14 installed with uv.
+- [x] MariaDB root password set (kept on the server in `~/.secrets/`, not in the repo) and the server rebooted onto the new kernel (done 13 Dec).
 
 ### 2. Bench
-- [ ] Install bench, Frappe v16, ERPNext and the template apps at the versions in `dev/`.
-- [ ] Install `makarios_core`.
+- [x] Bench at `/home/makarios/frappe-bench` with the same versions as dev (done 13 Dec): frappe 16.65.0, erpnext 16.63.0, payments 16.0.2, crm 16.8.0, builder 1.40.1, ury, frappe_paystack, frappe_whatsapp and kamra 2.8.9, all at the dev commits.
+- [x] `makarios_core` copied from the laptop (the repo is not pushed) and linked into the bench. Until the repo is pushed, updates are copied by hand.
+- [ ] Create a throwaway site on the server and run the checks from dev against it.
 - [ ] Production mode: supervisor processes (web, workers, scheduler), nginx config from `bench setup nginx`.
 - [ ] Wildcard HTTPS certificate for `*.domain` (DNS challenge), renewal automated.
 
