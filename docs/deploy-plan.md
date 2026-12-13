@@ -41,7 +41,9 @@ Scaling later: a bigger server first, then a second server that takes new custom
 - [x] Firewall: allow only 22, 80, 443 (done 13 Dec). SSH by key only, password login off. fail2ban and automatic security updates on.
 - [x] Non-root user `makarios` with sudo, key login (done 13 Dec).
 - [x] Redis 7 and nginx installed, listening and running. Redis and MariaDB listen on the server only.
-- [ ] MariaDB 11.8 to match dev (the Ubuntu package is 10.11, wrong version, database still empty so it can be swapped), Node 24, Python 3.14.
+- [x] MariaDB 11.8 (utf8mb4, local only) and Node 24 with yarn installed (done 13 Dec), matching dev.
+- [ ] Python 3.14 (installed with the bench in step 2).
+- [ ] MariaDB root password and a reboot check (kernel updates are pending).
 
 ### 2. Bench
 - [ ] Install bench, Frappe v16, ERPNext and the template apps at the versions in `dev/`.
