@@ -1,10 +1,24 @@
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import http from "node:http";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 
+const paystackCalls:{path:string;body:any}[]=[];
+const fakePaystack=http.createServer((req,res)=>{
+  let raw="";req.on("data",c=>raw+=c);req.on("end",()=>{
+    const body=raw?JSON.parse(raw):undefined;paystackCalls.push({path:req.url!,body});
+    const reply=(data:any)=>{res.setHeader("content-type","application/json");res.end(JSON.stringify({status:true,data}))};
+    if(req.url==="/plan")return reply({plan_code:"PLN_fake"});
+    if(req.url==="/transaction/initialize")return reply({authorization_url:"https://checkout.paystack.test/abc",reference:body.reference});
+    if(req.url!.startsWith("/transaction/verify/")){const ref=decodeURIComponent(req.url!.split("/").pop()!);return reply({status:"success",currency:"GHS",amount:5000,paid_at:"2026-12-14T10:00:00Z",reference:ref,metadata:{orgId:ref.split("_").slice(1,3).join("_")}})}
+    if(req.url==="/subscription/disable"||req.url==="/subscription/enable")return reply({});
+    res.statusCode=404;res.end("{}");
+  });
+}).listen(3102);
 const port=3101,dbPath="/tmp/makarios-test.db";
 if(fs.existsSync(dbPath))fs.unlinkSync(dbPath);
-const server=spawn("node",["--import","tsx","server.ts"],{env:{...process.env,PORT:String(port),DB_PATH:dbPath,SESSION_SECRET:"test-secret",SITE_SCRIPT:"tests/fake_site.py"},stdio:["ignore","pipe","pipe"]});
+const server=spawn("node",["--import","tsx","server.ts"],{env:{...process.env,PORT:String(port),DB_PATH:dbPath,SESSION_SECRET:"test-secret",SITE_SCRIPT:"tests/fake_site.py",PAYSTACK_SECRET_KEY:"sk_test_fake",PAYSTACK_API_URL:"http://127.0.0.1:3102",PORTAL_URL:"https://portal.test"},stdio:["ignore","pipe","pipe"]});
 const base=`http://127.0.0.1:${port}`;
 const wait=()=>new Promise<void>((resolve,reject)=>{
   const timer=setTimeout(()=>reject(new Error("Server did not start")),10000);
@@ -167,8 +181,56 @@ try{
   const rooms=await stay({kind:"Guest house",address:"12 Coast Road",securityDeposit:0,rooms:12,roomTypes:[{name:"Double",price:350}],booking:["Walk-in"],deposit:"30%",payments:["Mobile money"],food:"No",housekeeping:"Yes",website:"Not now"},true);
   assert.equal(rooms.data.setup.answers.rooms,12);
   assert.equal(rooms.data.setup.answers.address,"12 Coast Road");
+
+  // Paystack billing, against a fake Paystack
+  const payer=await call("/api/onboarding",{owner:"Yaw Pay",email:"yaw@pay.test",school:"Pay Studio",city:"Accra",type:"Creative services",password:"a-long-password",planId:"business"});
+  assert.equal(payer.data.billing.enabled,true);
+  const price=payer.data.school.monthlyPrice,pesewas=Math.round(price*100);
+  assert.equal(payer.data.billing.amount,price);
+  const checkout=await call("/api/billing/checkout",{},payer.cookie);
+  assert.equal(checkout.status,200);
+  assert.equal(checkout.data.url,"https://checkout.paystack.test/abc");
+  const init=paystackCalls.find(c=>c.path==="/transaction/initialize")!.body;
+  assert.equal(init.amount,pesewas,"Amount goes to Paystack in pesewas");
+  assert.equal(init.plan,"PLN_fake");
+  assert.equal(init.callback_url,"https://portal.test/app/billing");
+  assert.equal((await call("/api/billing/checkout",{},owner.cookie)).status,200,"Another owner can start their own checkout");
+  assert.equal((await call("/api/billing/checkout",{})).status,401,"Checkout needs a sign-in");
+  const orgId=init.metadata.orgId;
+  const send=async(event:any,key="sk_test_fake")=>{
+    const raw=JSON.stringify(event);
+    const response=await fetch(base+"/api/paystack/webhook",{method:"POST",headers:{"content-type":"application/json","x-paystack-signature":createHmac("sha512",key).update(raw).digest("hex")},body:raw});
+    return {status:response.status,data:await response.json()};
+  };
+  const charge={event:"charge.success",data:{id:777,reference:"mk_x_1",amount:pesewas,currency:"GHS",paid_at:"2026-12-14T10:00:00Z",customer:{email:"yaw@pay.test"},metadata:{orgId}}};
+  assert.equal((await send(charge,"wrong-key")).status,401,"A webhook signed with another key is refused");
+  const unsigned=await fetch(base+"/api/paystack/webhook",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(charge)});
+  assert.equal(unsigned.status,401,"An unsigned webhook is refused");
+  assert.equal((await send(charge)).status,200);
+  const paid=await call("/api/state",undefined,payer.cookie);
+  assert.equal(paid.data.school.subscriptionStatus,"ACTIVE");
+  assert.equal(paid.data.billing.lastPayment.amount,price);
+  assert.equal((await send(charge)).data.duplicate,true,"A repeated delivery is ignored");
+  assert.equal((await call("/api/state",undefined,payer.cookie)).data.audit.filter((a:any)=>a.action.startsWith("Payment of")).length,1,"A repeated delivery records one payment");
+  assert.equal((await send({event:"subscription.create",data:{id:5,subscription_code:"SUB_1",email_token:"tok_1",customer:{email:"yaw@pay.test",customer_code:"CUS_1"}}})).status,200);
+  assert.equal((await call("/api/state",undefined,payer.cookie)).data.billing.subscribed,true);
+  assert.equal(JSON.stringify(await call("/api/state",undefined,payer.cookie)).includes("tok_1"),false,"The Paystack token never reaches the browser");
+  assert.equal((await send({event:"invoice.payment_failed",data:{id:9,customer:{email:"yaw@pay.test"}}})).status,200);
+  assert.equal((await call("/api/state",undefined,payer.cookie)).data.school.subscriptionStatus,"PAST_DUE");
+  assert.equal((await send({event:"charge.success",data:{id:778,reference:"mk_x_2",amount:pesewas,currency:"GHS",paid_at:"2026-12-15T10:00:00Z",customer:{email:"yaw@pay.test"},metadata:{orgId}}})).status,200);
+  assert.equal((await call("/api/state",undefined,payer.cookie)).data.school.subscriptionStatus,"ACTIVE","A later payment clears the failure");
+  assert.equal((await call("/api/subscription",{status:"CANCEL_AT_PERIOD_END"},payer.cookie)).status,200);
+  const stop=paystackCalls.filter(c=>c.path==="/subscription/disable").pop()!.body;
+  assert.deepEqual(stop,{code:"SUB_1",token:"tok_1"},"Cancelling stops the Paystack subscription");
+  assert.equal((await send({event:"subscription.disable",data:{id:6,subscription_code:"SUB_1",customer:{email:"yaw@pay.test"}}})).status,200);
+  assert.equal((await call("/api/state",undefined,payer.cookie)).data.school.subscriptionStatus,"CANCEL_AT_PERIOD_END","A cancel the owner chose keeps access to the end of the month");
+  const stranger=await call("/api/billing/verify",{reference:"mk_"+orgId+"_1"},owner.cookie);
+  assert.equal(stranger.status,403,"One business cannot claim another's payment");
+  const own=await call("/api/billing/verify",{reference:`mk_${orgId}_42`},payer.cookie);
+  assert.equal(own.status,200);
+  assert.equal((await call("/api/billing/verify",{reference:"nope"},payer.cookie)).status,400);
   console.log("Makarios behavioral checks passed");
 }finally{
-  server.kill("SIGTERM");
+  server.kill("SIGTERM");fakePaystack.close();
   if(fs.existsSync(dbPath))fs.unlinkSync(dbPath);
 }

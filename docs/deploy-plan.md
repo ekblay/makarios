@@ -76,11 +76,16 @@ Scaling later: a bigger server first, then a second server that takes new custom
 ### 6. Payments
 - [ ] Paystack: each hotel enters its own keys. Webhook address is `https://<site address>/...`, which the server provides.
 - [ ] Test with Paystack test keys before any live key.
-- [ ] Billing for Makarios subscriptions is a separate piece (below).
+- [x] Billing for Makarios subscriptions is a separate piece (section 7).
 
-### 7. Subscriptions and storage limits (not built)
-- [ ] Decide how customers pay us (Paystack subscriptions or invoices).
-- [ ] Portal records the plan today but nothing charges or enforces it.
+### 7. Subscriptions and storage limits
+Portal billing through Paystack is built and tested against a fake Paystack (`portal/src/paystack.ts`, routes in `portal/server.ts`). It is not on the server yet.
+- [x] Decision: Paystack recurring plans, one monthly plan per amount (plan price plus monthly add-ons), created the first time an amount is used.
+- [x] Checkout, return-page verification, signed webhook (charge.success, subscription.create, invoice.payment_failed, subscription.disable and not_renew), repeat deliveries ignored, cancel and resume call Paystack.
+- [ ] Put the code on the server and set `PAYSTACK_SECRET_KEY` (test key first) in `~/.secrets/portal.env`, plus `PORTAL_URL=https://app.<domain>`. `PAYSTACK_API_URL` is only for tests.
+- [ ] In the Paystack dashboard (test mode) set the webhook to `https://app.178-62-198-117.sslip.io/api/paystack/webhook`. Change it when the real domain exists.
+- [ ] Run a test payment with Paystack's test card or Mobile Money number, confirm the portal shows it as paid, then cancel and resume.
+- [ ] Known gaps, by choice for now: the 14-day trial is not carried into Paystack (paying starts billing at once). Changing add-ons after paying needs the owner to pay the new amount from the billing screen, which replaces the old subscription. A cancel at period end keeps the status, and nothing yet ends access when the month runs out. A failed payment shows as PAST_DUE in the admin console, and nothing pauses the workspace automatically.
 - [ ] Measure storage per site; warn then restrict at the plan limit.
 - [ ] Suspend a site on non-payment (disable, do not delete).
 

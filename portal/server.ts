@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { createHmac, scryptSync, timingSafeEqual } from "node:crypto";
 import { developmentServices } from "./src/services";
+import { ensurePlan, monthlyTotal, paystack, paystackEnabled, paystackMode, toPesewas, validSignature } from "./src/paystack";
 import { cleanAnswer, isAnswered, stepsFor } from "./src/onboarding/questions";
 
 const app = express();
@@ -14,8 +15,10 @@ const db = new Database(dbPath);
 if(process.env.NODE_ENV==="production"&&!process.env.SESSION_SECRET)throw new Error("SESSION_SECRET is required in production");
 const secret = process.env.SESSION_SECRET || "development-only-change-me";
 const demoMode=process.env.NODE_ENV!=="production"||process.env.DEMO_MODE==="true";
-app.use(express.json({ limit: "50kb" }));
+// the raw bytes are kept because Paystack signs them, and a re-serialised body would not match
+app.use(express.json({ limit: "50kb", verify: (req: any, _res, buf) => { req.rawBody = buf; } }));
 db.exec(`CREATE TABLE IF NOT EXISTS app_state (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL);`);
+db.exec(`CREATE TABLE IF NOT EXISTS paystack_events (id TEXT PRIMARY KEY, received_at TEXT NOT NULL);`);
 
 const hash = (password:string,email:string) => scryptSync(password,email.toLowerCase(),32).toString("hex");
 // Proposed prices in GHS a month. Business stays first: it is the default for sign-up and the plan the admin screen edits.
@@ -92,11 +95,17 @@ const session = (req:any) => {
     if(parsed.exp<Date.now())return null; return parsed.email;
   }catch{return null}
 };
+const billingView=(store:any,org:any)=>({
+  enabled:paystackEnabled(),mode:paystackMode(),
+  amount:org.school?.monthlyPrice===undefined?0:monthlyTotal(org,store.config.addOns),
+  subscribed:Boolean(org.billing?.subscriptionCode),lastPayment:org.billing?.lastPayment||null
+});
 const view = (store:any,email:string) => {
   const user=store.users[email]; const data=user.orgId?store.orgs[user.orgId]:(Object.values(store.orgs)[0]||{school:{},provisioning:{},notifications:[],team:[],support:[],integrations:[],training:[],audit:[]});
   const admin=user.role==="ADMIN"?{schools:Object.entries(store.orgs).map(([id,value]:any)=>({id,...value.school,provisioning:value.provisioning,addOns:value.addOns||{},addOnsDone:value.addOnsDone||{},setup:value.setup,notes:value.notes||[],siteError:value.siteError,siteInvite:value.siteInvite,audit:value.audit||[],owner:value.team?.[0]?.name,ownerEmail:value.team?.[0]?.email,users:value.team?.length||1})),canBuildSites,config:store.config,paymentEvents:store.paymentEvents,globalAudit:store.globalAudit,support:Object.entries(store.orgs).flatMap(([orgId,value]:any)=>value.support.map((ticket:any)=>({...ticket,orgId,school:value.school.name})))}:undefined;
-  const {notes:_notes,siteError:_siteError,siteInvite:_siteInvite,...shared}=data;
-  return {...(user.role==="ADMIN"?data:shared),session:{name:user.name,email:user.email,role:user.role},catalog:store.config,admin};
+  const {notes:_notes,siteError:_siteError,siteInvite:_siteInvite,billing:_billing,...shared}=data;
+  const {billing:_adminBilling,...adminData}=data;
+  return {...(user.role==="ADMIN"?adminData:shared),billing:billingView(store,data),session:{name:user.name,email:user.email,role:user.role},catalog:store.config,admin};
 };
 const requireUser=(req:any,res:any,next:any)=>{
   const email=session(req);if(!email)return res.status(401).json({error:"Please sign in"});
@@ -301,10 +310,94 @@ app.post("/api/domain",requireUser,async(req:any,res)=>{
   const domain=String(req.body.domain||"").toLowerCase(),verification=await developmentServices.domain.verify(domain);if(!verification.verified)return res.status(400).json({error:"Enter a valid domain"});
   s.orgs[user.orgId].school.domain=domain;s.orgs[user.orgId].audit.unshift({id:Date.now(),action:`Domain ${domain} submitted for verification`,actor:user.name,time:"Just now"});write(s);res.json(view(s,req.email));
 });
-app.post("/api/subscription",requireUser,(req:any,res)=>{
+// ---- Paystack billing for the portal's own subscriptions ----
+const billingOf=(org:any)=>(org.billing??={references:[]});
+const logBilling=(s:any,orgId:string,action:string,actor="Paystack")=>{
+  const org=s.orgs[orgId],entry={id:Date.now(),action,actor,time:new Date().toISOString(),orgId,school:org.school.name};
+  org.audit.unshift(entry);s.globalAudit.unshift(entry);
+};
+/** Records a successful payment once per reference, whichever of the webhook and the return page sees it first. */
+const applyCharge=(s:any,orgId:string,charge:{reference:string;amount:number;paidAt?:string})=>{
+  const org=s.orgs[orgId];if(!org)return false;
+  const billing=billingOf(org);if(billing.references.includes(charge.reference))return false;
+  billing.references=[charge.reference,...billing.references].slice(0,50);
+  billing.lastPayment={reference:charge.reference,amount:charge.amount/100,paidAt:charge.paidAt||new Date().toISOString()};
+  org.school.subscriptionStatus=org.school.subscriptionStatus==="CANCEL_AT_PERIOD_END"?"CANCEL_AT_PERIOD_END":"ACTIVE";
+  s.paymentEvents.unshift({id:Date.now(),school:org.school.name,amount:charge.amount/100,status:"CONFIRMED",provider:"Paystack",time:billing.lastPayment.paidAt});
+  logBilling(s,orgId,`Payment of GHS ${charge.amount/100} received`);
+  return true;
+};
+const orgByEmail=(s:any,email:string)=>{
+  const user=s.users[String(email||"").toLowerCase()];return user?.orgId&&s.orgs[user.orgId]?user.orgId:null;
+};
+app.post("/api/billing/checkout",requireUser,async(req:any,res)=>{
+  const s=read(),user=s.users[req.email];if(user.role!=="OWNER"||!user.orgId)return res.status(403).json({error:"Business owner access required"});
+  if(!paystackEnabled())return res.status(400).json({error:"Online payment is not switched on yet"});
+  const org=s.orgs[user.orgId],amount=monthlyTotal(org,s.config.addOns);
+  if(!(amount>0))return res.status(400).json({error:"There is nothing to pay for this plan"});
+  try{
+    const code=await ensurePlan(s.config.paystackPlans??={},amount);
+    const origin=process.env.PORTAL_URL||`${req.headers["x-forwarded-proto"]||req.protocol}://${req.get("host")}`;
+    const reference=`mk_${user.orgId}_${Date.now()}`;
+    const init=await paystack("POST","/transaction/initialize",{email:user.email,amount:toPesewas(amount),currency:"GHS",plan:code,reference,callback_url:`${origin}/app/billing`,metadata:{orgId:user.orgId,plan:org.school.planId}});
+    write(s);res.json({url:init.authorization_url,reference:init.reference||reference});
+  }catch(e:any){console.error("Paystack checkout failed",e.message);res.status(502).json({error:"We could not reach the payment provider. Please try again."})}
+});
+// Called when the customer comes back from Paystack, so the page is right before the webhook arrives.
+app.post("/api/billing/verify",requireUser,async(req:any,res)=>{
+  const s=read(),user=s.users[req.email];if(user.role!=="OWNER"||!user.orgId)return res.status(403).json({error:"Business owner access required"});
+  const reference=String(req.body.reference||"");if(!/^mk_[\w-]+_\d+$/.test(reference))return res.status(400).json({error:"Unknown payment reference"});
+  try{
+    const tx=await paystack("GET",`/transaction/verify/${encodeURIComponent(reference)}`);
+    if(tx.metadata?.orgId!==user.orgId)return res.status(403).json({error:"That payment belongs to another business"});
+    if(tx.status==="success"&&tx.currency==="GHS"){applyCharge(s,user.orgId,{reference,amount:tx.amount,paidAt:tx.paid_at});write(s)}
+    res.json(view(read(),req.email));
+  }catch(e:any){console.error("Paystack verify failed",e.message);res.status(502).json({error:"We could not confirm the payment yet. It will update shortly."})}
+});
+app.post("/api/paystack/webhook",async(req:any,res)=>{
+  if(!validSignature(req.rawBody,req.headers["x-paystack-signature"]))return res.status(401).json({error:"Bad signature"});
+  const event=req.body||{},data=event.data||{};
+  // Paystack has no event id, so the event name plus the object it concerns stands in for one
+  const eventId=`${event.event}:${data.id??data.reference??data.subscription_code??""}:${data.paid_at??data.createdAt??data.created_at??""}`;
+  if(db.prepare("SELECT 1 FROM paystack_events WHERE id=?").get(eventId))return res.json({ok:true,duplicate:true});
+  const s=read();
+  try{
+    if(event.event==="charge.success"){
+      const orgId=data.metadata?.orgId&&s.orgs[data.metadata.orgId]?data.metadata.orgId:orgByEmail(s,data.customer?.email);
+      if(orgId&&data.currency==="GHS")applyCharge(s,orgId,{reference:String(data.reference),amount:Number(data.amount),paidAt:data.paid_at});
+    }else if(event.event==="subscription.create"){
+      const orgId=orgByEmail(s,data.customer?.email);
+      if(orgId){
+        const billing=billingOf(s.orgs[orgId]),old={code:billing.subscriptionCode,token:billing.emailToken};
+        Object.assign(billing,{subscriptionCode:data.subscription_code,emailToken:data.email_token,customerCode:data.customer?.customer_code});
+        logBilling(s,orgId,"Monthly billing started");
+        // a changed amount means a new subscription, so the one it replaces must stop charging
+        if(old.code&&old.code!==data.subscription_code)await paystack("POST","/subscription/disable",{code:old.code,token:old.token}).catch(e=>console.error("Could not stop the replaced subscription",e.message));
+      }
+    }else if(event.event==="invoice.payment_failed"){
+      const orgId=orgByEmail(s,data.customer?.email);
+      if(orgId){s.orgs[orgId].school.subscriptionStatus="PAST_DUE";logBilling(s,orgId,"Monthly payment failed")}
+    }else if(event.event==="subscription.disable"||event.event==="subscription.not_renew"){
+      const orgId=orgByEmail(s,data.customer?.email);
+      if(orgId&&billingOf(s.orgs[orgId]).subscriptionCode===data.subscription_code){
+        // a cancel the owner scheduled keeps its status, so access runs to the end of the paid month
+        if(event.event==="subscription.disable"&&s.orgs[orgId].school.subscriptionStatus!=="CANCEL_AT_PERIOD_END")s.orgs[orgId].school.subscriptionStatus="CANCELLED";
+        logBilling(s,orgId,event.event==="subscription.disable"?"Subscription ended":"Subscription will not renew");
+      }
+    }
+    write(s);db.prepare("INSERT OR IGNORE INTO paystack_events VALUES (?,?)").run(eventId,new Date().toISOString());
+    res.json({ok:true});
+  }catch(e:any){console.error("Paystack webhook failed",event.event,e);res.status(500).json({error:"Could not process the event"})}
+});
+app.post("/api/subscription",requireUser,async(req:any,res)=>{
   const s=read(),user=s.users[req.email];if(user.role!=="OWNER"||!user.orgId)return res.status(403).json({error:"Business owner access required"});
   if(!["ACTIVE","CANCEL_AT_PERIOD_END"].includes(req.body.status))return res.status(400).json({error:"Invalid subscription status"});
-  s.orgs[user.orgId].school.subscriptionStatus=req.body.status;s.orgs[user.orgId].audit.unshift({id:Date.now(),action:req.body.status==="ACTIVE"?"Subscription resumed":"Subscription scheduled to end",actor:user.name,time:"Just now"});write(s);res.json(view(s,req.email));
+  const org=s.orgs[user.orgId],billing=billingOf(org);
+  if(paystackEnabled()&&billing.subscriptionCode){
+    try{await paystack("POST",req.body.status==="ACTIVE"?"/subscription/enable":"/subscription/disable",{code:billing.subscriptionCode,token:billing.emailToken})}
+    catch(e:any){console.error("Paystack subscription change failed",e.message);return res.status(502).json({error:"We could not change the subscription with the payment provider. Please try again."})}
+  }
+  org.school.subscriptionStatus=req.body.status;org.audit.unshift({id:Date.now(),action:req.body.status==="ACTIVE"?"Subscription resumed":"Subscription scheduled to end",actor:user.name,time:"Just now"});write(s);res.json(view(s,req.email));
 });
 app.post("/api/training",requireUser,(req:any,res)=>{
   const s=read(),user=s.users[req.email];if(!user.orgId)return res.status(403).json({error:"Business access required"});const item=s.orgs[user.orgId].training.find((x:any)=>x.id===req.body.id);if(!item)return res.status(404).json({error:"Training guide not found"});item.completed=true;write(s);res.json(view(s,req.email));
