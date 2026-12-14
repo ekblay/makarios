@@ -95,7 +95,7 @@ Scaling later: a bigger server first, then a second server that takes new custom
 - [ ] Hotel template: apply the remaining answers (booking, food, housekeeping), tourism levy rate, then remove the "being built" label.
 - [ ] Kamra: do not rebrand a modified copy (trademark).
 - [ ] Look into the console error "An unknown error occurred when fetching the script" on the Kamra booking page.
-- [ ] Terms of service and privacy notice for customers.
+- [ ] Terms of service and privacy notice for customers. Drafts are in `docs/legal/` and need review: fill every [bracket], decide the refund policy and the trial, have a Ghanaian lawyer read them, check the Data Protection Commission registration, then publish them on the site and link them from sign-up.
 
 ## Known risks
 
