@@ -5,6 +5,7 @@ Started by create_site.py. Safe to run again.
 
 import base64
 import json
+import os
 import secrets
 import sys
 
@@ -43,8 +44,10 @@ def owner_login(site: str, email: str) -> None:
         from frappe.utils.password import update_password
 
         update_password(email, secrets.token_urlsafe(24))
-        # the site address Frappe knows has no port, but the containers publish 8000
-        link = user._reset_password(send_email=False).replace(f"http://{site}/", f"http://{site}:8000/")
+        # on a laptop the site address Frappe knows has no port, but the containers publish 8000
+        link = user._reset_password(send_email=False)
+        if not os.environ.get("MAKARIOS_SITE_BASE"):
+            link = link.replace(f"http://{site}/", f"http://{site}:8000/")
         print(f"Invite: {link}")
 
 

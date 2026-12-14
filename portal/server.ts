@@ -127,15 +127,17 @@ app.post("/api/onboarding",(req,res)=>{
   s.users[mail]={name:owner.trim(),email:mail,role:"OWNER",passwordHash:hash(password,mail),orgId};s.orgs[orgId]=data;write(s);
   res.setHeader("Set-Cookie",`mk_session=${sign(mail)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400${process.env.NODE_ENV==="production"?"; Secure":""}`);res.status(201).json(view(s,mail));
 });
-// Sites are created by the script in dev/, in the Docker containers on this machine, so only in development.
-const canBuildSites=process.env.NODE_ENV!=="production";
+// Sites are created by the script in dev/: in the Docker containers on a laptop, or on the production server
+// itself when ALLOW_SITE_BUILD is set there (with MAKARIOS_BENCH and MAKARIOS_SITE_BASE for the script).
+const canBuildSites=process.env.NODE_ENV!=="production"||process.env.ALLOW_SITE_BUILD==="true";
 const siteScript=process.env.SITE_SCRIPT||path.resolve(here,"../dev/create_site.py");
 const siteTemplates=["Creative services","Food and drink","Personal brand","Musicians and freelancers","Hotels and stays"];
 let building=false; // one at a time: creating a site is heavy
 /** A site name from the business name that no other business or shared test site holds. */
 const siteName=(store:any,orgId:string)=>{
-  const base=store.orgs[orgId].school.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"")||"business";
-  const taken=new Set(["photo","restaurant",...Object.entries(store.orgs).filter(([id])=>id!==orgId).map(([,o]:any)=>o.site)]);
+  // an address label holds at most 63 characters
+  const base=store.orgs[orgId].school.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").slice(0,40).replace(/^-+|-+$/g,"")||"business";
+  const taken=new Set(["photo","restaurant","app","admin","api","www","mail","demo",...Object.entries(store.orgs).filter(([id])=>id!==orgId).map(([,o]:any)=>o.site)]);
   let name=base;for(let n=2;taken.has(name);n++)name=`${base}-${n}`;
   return name;
 };
@@ -163,7 +165,7 @@ const buildSite=(orgId:string,email:string)=>{
 };
 app.post("/api/admin/site",requireUser,(req:any,res)=>{
   const s=read(),user=s.users[req.email];if(user.role!=="ADMIN")return res.status(403).json({error:"Administrator access required"});
-  if(!canBuildSites)return res.status(400).json({error:"Sites can only be created from the development portal"});
+  if(!canBuildSites)return res.status(400).json({error:"Site creation is switched off on this portal"});
   const orgId=String(req.body.orgId||""),org=s.orgs[orgId];if(!org)return res.status(404).json({error:"Business not found"});
   if(!siteTemplates.includes(org.school.type))return res.status(400).json({error:`There is no site setup for the ${org.school.type} template yet`});
   if(!org.setup?.completedAt)return res.status(400).json({error:"This business has not finished the setup questions"});

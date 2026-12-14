@@ -49,16 +49,19 @@ Scaling later: a bigger server first, then a second server that takes new custom
 - [x] Bench at `/home/makarios/frappe-bench` with the same versions as dev (done 13 Dec): frappe 16.65.0, erpnext 16.63.0, payments 16.0.2, crm 16.8.0, builder 1.40.1, ury, frappe_paystack, frappe_whatsapp and kamra 2.8.9, all at the dev commits.
 - [x] `makarios_core` copied from the laptop (the repo is not pushed) and linked into the bench. Until the repo is pushed, updates are copied by hand.
 - [x] Throwaway site on the server (13 Dec): company setup, Kamra and `makarios_core` installed, 11 `makarios_core` tests passed, login and `/kamra/book` answered 200. Memory use with one site served: 1.1 GB of 3.8 GB. Site deleted afterwards.
-- [ ] Production mode: supervisor processes and nginx for the bench.
+- [x] Production mode (14 Dec): supervisor runs web, workers, scheduler and socketio (3 web workers, the system Redis, no bench Redis); nginx routes by site name (`dns_multitenant`). Everything restarts on boot.
 - [ ] Note: `dev/prepare_site.py` runs its setup the moment it is imported; the server check had to read it as text. Worth a `__main__` guard when provisioning is rewritten.
 - [ ] Production mode: supervisor processes (web, workers, scheduler), nginx config from `bench setup nginx`.
-- [ ] Wildcard HTTPS certificate for `*.domain` (DNS challenge), renewal automated.
+- [x] HTTPS for now: one Let's Encrypt certificate per site, issued with the nginx method, account registered without an email, renewal tested with a dry run (14 Dec). Temporary names `<name>.178-62-198-117.sslip.io`. If sslip.io is rate-limited the site stays on http.
+- [ ] With our own domain: one wildcard certificate (DNS challenge) instead, and the base name changes (`MAKARIOS_SITE_BASE`, `app.` host, nginx portal file).
 
 ### 3. Portal
-- [ ] Build the portal and run it under a process manager (systemd) behind nginx.
-- [ ] Production secrets in environment variables, not in the repo.
-- [ ] Replace the Docker-based `create_site.py` with a version that runs bench commands directly on the server. Test it by making a real site end to end.
-- [ ] Remove all dev test passwords and seed data.
+- [x] Portal built and running under systemd (`makarios-portal`) behind nginx at `https://app.178-62-198-117.sslip.io` (14 Dec). Secrets are in `~/.secrets/portal.env` on the server.
+- [x] `dev/create_site.py` runs bench commands directly on the server when `MAKARIOS_BENCH` is set, names sites `<name>.<MAKARIOS_SITE_BASE>`, and publishes each with nginx and HTTPS. Tested end to end with a signup through the live portal: the hotel site was built, answered on HTTPS and its booking page showed the hotel's name. Test data deleted afterwards.
+- [ ] Create the real administrator login (needs the admin email) and test the admin console's Create site button on the server. Only the script was tested, not the button.
+- [ ] Copy portal and dev changes to the server by hand until the repo is pushed.
+- [x] No dev passwords or seed data on the server: demo mode is off, passwords are random and stay on the server in `~/.secrets/`.
+- [ ] The portal runs as the same user as the bench, which has passwordless sudo (needed to reload nginx and issue certificates). Narrow it to the few commands needed.
 
 ### 4. Backups
 - [ ] Nightly `bench backup --with-files` for every site, copied to Spaces.

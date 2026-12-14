@@ -12,7 +12,9 @@ import sys
 import time
 from pathlib import Path
 
-from apply_setup import ROOT, apply, encode, find_account, in_bench, load_state, ready_customer
+import os
+
+from apply_setup import BENCH_DIR, ROOT, apply, encode, find_account, in_bench, load_state, ready_customer
 
 APPS = {
     "Creative services": ["erpnext", "payments", "frappe_paystack", "crm", "builder"],
@@ -25,11 +27,17 @@ APPS = {
 
 # Kamra closes Frappe's setup wizard when it is installed, and the company is set up through that wizard
 AFTER_COMPANY = {"kamra", "makarios_core"}
+# Set on the production server: every site is named <name>.<this>, for example sunrise.example.com
+SITE_BASE = os.environ.get("MAKARIOS_SITE_BASE", "")
+# names the portal and its own pages use, so a business can never be given them
+RESERVED = ("photo", "restaurant", "app", "admin", "api", "www", "mail", "demo")
 COMPOSE = ["docker", "compose", "-f", str(ROOT / "dev" / "docker-compose.yml")]
 
 
 def makarios_core() -> None:
     """Puts our own app into the bench, since the containers cannot see this repository."""
+    if BENCH_DIR:
+        return  # on the server the app is already linked into the bench
     subprocess.run([*COMPOSE, "cp", str(ROOT / "apps" / "makarios_core"), "bench:/workspace/frappe-bench/apps/"], check=True)
     try:
         in_bench("grep -qx makarios_core sites/apps.txt")
@@ -50,15 +58,52 @@ def slug_of(name: str) -> str:
 
 def site_for(org: dict) -> str:
     """The site name the portal reserved for this business, or one made from its name."""
+    domain = SITE_BASE or "localhost"
     if org.get("site"):
-        return f"{org['site']}.localhost"
+        return f"{org['site']}.{domain}"
     slug = slug_of(org["school"]["name"])
     if not slug:
         sys.exit("The business name needs at least one letter or number to name a site.")
     sharing = [o for o in load_state()["orgs"].values() if (o.get("site") or slug_of(o["school"]["name"])) == slug]
-    if slug in ("photo", "restaurant") or len(sharing) > 1:
-        sys.exit(f"{slug}.localhost is not free for this business. Create its site from the admin console.")
-    return f"{slug}.localhost"
+    if slug in RESERVED or len(sharing) > 1:
+        sys.exit(f"{slug}.{domain} is not free for this business. Create its site from the admin console.")
+    return f"{slug}.{domain}"
+
+
+def new_site(site: str) -> None:
+    """Creates the site's database. The server keeps its passwords in files there, never in this command."""
+    if BENCH_DIR:
+        in_bench(
+            "umask 077; mkdir -p ~/.secrets/sites; "
+            f"[ -f ~/.secrets/sites/{site} ] || openssl rand -base64 18 | tr -d '/+=\\n' > ~/.secrets/sites/{site}; "
+            f"[ -d sites/{site} ] || bench new-site {site} --mariadb-root-password \"$(cat ~/.secrets/mariadb_root)\" "
+            f"--admin-password \"$(cat ~/.secrets/sites/{site})\""
+        )
+        return
+    # throwaway local test passwords, the same as the other test sites (see setup.sh)
+    in_bench(f"[ -d sites/{site} ] || bench new-site {site} --mariadb-root-password 123 --admin-password admin --mariadb-user-host-login-scope='%'")
+
+
+def publish(site: str) -> str:
+    """On the server, puts the site on the web and gets its HTTPS certificate. Returns the address to use.
+
+    Without a certificate (for example the certificate service refusing a request) the site stays on plain http."""
+    if not BENCH_DIR:
+        return f"http://{site}:8000"
+    in_bench("bench setup nginx --yes >/dev/null && sudo nginx -t && sudo systemctl reload nginx")
+    try:
+        in_bench(f"sudo certbot certonly --nginx -n -d {site}")
+        in_bench(
+            f"bench --site {site} set-config ssl_certificate /etc/letsencrypt/live/{site}/fullchain.pem && "
+            f"bench --site {site} set-config ssl_certificate_key /etc/letsencrypt/live/{site}/privkey.pem && "
+            f"bench --site {site} set-config host_name https://{site} && "
+            "bench setup nginx --yes >/dev/null && sudo nginx -t && sudo systemctl reload nginx"
+        )
+        return f"https://{site}"
+    except subprocess.CalledProcessError:
+        print(f"No certificate for {site}; it stays on http for now.")
+        in_bench(f"bench --site {site} set-config host_name http://{site}")
+        return f"http://{site}"
 
 
 def main() -> None:
@@ -74,8 +119,8 @@ def main() -> None:
     try:
         if "makarios_core" in APPS[template]:
             makarios_core()
-        # throwaway local test passwords, the same as the other test sites (see setup.sh)
-        in_bench(f"[ -d sites/{site} ] || bench new-site {site} --mariadb-root-password 123 --admin-password admin --mariadb-user-host-login-scope='%'")
+        new_site(site)
+        address = publish(site)
         def install(apps):
             for app in apps:
                 in_bench(f"bench --site {site} list-apps | grep -qw {app} || bench --site {site} install-app {app}")
@@ -90,8 +135,8 @@ def main() -> None:
         in_bench(f"bench --site {site} clear-cache")
     except subprocess.CalledProcessError:
         # the failed command carries passwords, so name the step instead of repeating it
-        sys.exit(f"Stopped while {step}. Check that Docker is running, then see the log.")
-    print(f"Ready: http://{site}:8000 (log in as Administrator, password as in setup.sh)")
+        sys.exit(f"Stopped while {step}. Check the log for the cause.")
+    print(f"Ready: {address}")
 
 
 if __name__ == "__main__":

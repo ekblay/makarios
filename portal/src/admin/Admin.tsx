@@ -145,7 +145,7 @@ function Customer({ state, send }: { state: any; send: Send }) {
   const url = customer.provisioning.url;
   const noSite = !["Creative services", "Food and drink", "Personal brand", "Musicians and freelancers", "Hotels and stays"].includes(customer.type) ? `There is no site setup for the ${customer.type} template yet.`
     : !customer.setup?.completedAt ? "The site can be created once they finish the setup questions."
-    : !state.admin.canBuildSites ? "Sites can only be created from the development portal." : "";
+    : !state.admin.canBuildSites ? "Site creation is switched off on this portal." : "";
   const createSite = () => run(() => send("/api/admin/site", { orgId: id }));
   const act = (action: string, value?: unknown) => run(() => send("/api/admin/action", { action, id, value }));
   const suspended = customer.accountStatus === "SUSPENDED";

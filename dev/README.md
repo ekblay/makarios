@@ -90,7 +90,7 @@ If the customer's registrar offers it, they can instead use a **CNAME** from `ww
 
 Email on the domain (for example `hello@sunrisestay.com`) is a separate service and is not covered here.
 
-For the production server, see [docs/deploy-plan.md](../docs/deploy-plan.md).
+On the production server the same scripts run the bench directly, with `MAKARIOS_BENCH` (the bench folder), `MAKARIOS_SITE_BASE` (the name every site hangs under) and `DB_PATH` set. See [docs/deploy-plan.md](../docs/deploy-plan.md).
 
 ## Stop, start, remove
 

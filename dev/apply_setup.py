@@ -14,6 +14,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# Set on the production server, where the bench is a folder on the machine itself rather than a container.
+BENCH_DIR = os.environ.get("MAKARIOS_BENCH")
 
 
 def load_state() -> dict:
@@ -50,7 +52,16 @@ def encode(data: dict) -> str:
 
 
 def in_bench(command: str, script: str = "") -> None:
-    """Runs a command in the bench folder of the test containers, feeding it one of the scripts here."""
+    """Runs a command in the bench folder, feeding it one of the scripts here.
+
+    In the test containers on a laptop, or directly in the bench folder on the server."""
+    if BENCH_DIR:
+        subprocess.run(
+            ["bash", "-lc", f"export PATH=$HOME/.local/bin:$PATH; cd {BENCH_DIR} && {command}"],
+            input=(ROOT / "dev" / script).read_bytes() if script else b"",
+            check=True,
+        )
+        return
     subprocess.run(
         ["docker", "compose", "-f", str(ROOT / "dev" / "docker-compose.yml"), "exec", "-T", "bench", "bash", "-lc",
          f"cd /workspace/frappe-bench && {command}"],
