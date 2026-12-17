@@ -115,6 +115,10 @@ def connect_ai(site: str) -> None:
         return
     entries = json.dumps([{"gateway_url": url, "api_key": key}])
     in_bench(f"bench --site {site} set-config ai_keys {shlex.quote(entries)} --parse")
+    # the gateway serves one model, so the builder must default to it rather than to Frappe's own choice
+    model = os.environ.get("MAKARIOS_AI_MODEL", "claude-sonnet-5-5")
+    in_bench(f"bench --site {site} execute builder.ai.presets.sync_site_provider")
+    in_bench(f"bench --site {site} execute frappe.db.set_single_value --args {shlex.quote(json.dumps(['Builder Settings', 'default_ai_model', 'frappe/' + model]))}")
 
 
 def main() -> None:

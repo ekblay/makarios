@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { createHmac, scryptSync, timingSafeEqual } from "node:crypto";
 import { developmentServices } from "./src/services";
-import { aiGateway, grantCredits, issueKey } from "./src/aiGateway";
+import { aiGateway, allowedModels, grantCredits, issueKey } from "./src/aiGateway";
 import { ensurePlan, monthlyTotal, paystack, paystackEnabled, paystackMode, toPesewas, validSignature } from "./src/paystack";
 import { cleanAnswer, isAnswered, stepsFor } from "./src/onboarding/questions";
 
@@ -169,7 +169,7 @@ const buildSite=(orgId:string,email:string)=>{
   const finish=(url?:string,failure="",invite?:string)=>{if(done)return;done=true;building=false;finishSite(orgId,url,failure,invite)};
   // the site is told where the AI gateway is and given its own key; only the key's hash is kept here
   const aiEnv:any={};
-  if(process.env.PORTAL_URL){const s=read();aiEnv.MAKARIOS_AI_KEY=issueKey(s,orgId);aiEnv.MAKARIOS_AI_URL=process.env.PORTAL_URL;write(s)}
+  if(process.env.PORTAL_URL){const s=read();aiEnv.MAKARIOS_AI_KEY=issueKey(s,orgId);aiEnv.MAKARIOS_AI_URL=process.env.PORTAL_URL;aiEnv.MAKARIOS_AI_MODEL=allowedModels()[0];write(s)}
   const child=spawn("python3",[siteScript,email],{env:{...process.env,...aiEnv,DB_PATH:dbPath,PYTHONUNBUFFERED:"1"},stdio:["ignore","pipe","pipe"]});
   child.stdout.on("data",data=>{output=(output+data).slice(-20000)});
   child.stderr.on("data",data=>{errors=(errors+data).slice(-20000)});

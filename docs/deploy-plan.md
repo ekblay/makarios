@@ -89,6 +89,17 @@ Portal billing through Paystack is built and tested against a fake Paystack (`po
 - [ ] Measure storage per site; warn then restrict at the plan limit.
 - [ ] Suspend a site on non-payment (disable, do not delete).
 
+### 7b. AI website builder (test in progress)
+Customers design their website with Frappe Builder's built-in AI assistant, paid for with credits.
+- [x] Portal AI gateway (`portal/src/aiGateway.ts`): each site gets its own key, the real provider key stays on the portal, requests stop when the balance is empty, and each answer's cost comes off the balance. Tested against a fake provider.
+- [x] Sites connect to it through Builder's own gateway setting. Verified on a throwaway site (`aitest.localhost`): Builder lists our model, shows the credit balance, and uses the gateway.
+- [ ] Add `AI_UPSTREAM_KEY` (provider key) to `~/.secrets/portal.env`. Optional: `AI_UPSTREAM_URL` (default Anthropic's OpenAI-compatible endpoint), `AI_MODELS`, `AI_PRICES` (dollars per million tokens, `model:in:out`), `AI_CREDITS_PER_USD` (default 100).
+- [ ] Live test: upload photos, prompt a site, measure the cost per prompt, test the copy-this-website step, test publishing.
+- [ ] Set real model prices in `AI_PRICES`, then decide credit packs and the monthly allowance per plan, and sell packs through Paystack.
+- [ ] Spending cap at the provider as a backstop.
+- [ ] Portal screen: "Build my website" button; media upload; credits shown (balance already appears on the billing screen).
+- [ ] Delete the throwaway site `aitest.localhost` and its test business when done.
+
 ### 8. Operations
 - [ ] Uptime check on the portal and one site; alert by email or phone.
 - [ ] Disk, memory and database size alerts.
