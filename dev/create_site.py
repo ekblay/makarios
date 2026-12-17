@@ -6,7 +6,9 @@ The site is named after the business, for example bright-frame.localhost. Runnin
 finishes anything that was left and reapplies the answers. It takes a few minutes the first time.
 """
 
+import json
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -106,6 +108,15 @@ def publish(site: str) -> str:
         return f"http://{site}"
 
 
+def connect_ai(site: str) -> None:
+    """Points the website builder at the portal's AI gateway, with the key the portal issued for this business."""
+    url, key = os.environ.get("MAKARIOS_AI_URL"), os.environ.get("MAKARIOS_AI_KEY")
+    if not (url and key):
+        return
+    entries = json.dumps([{"gateway_url": url, "api_key": key}])
+    in_bench(f"bench --site {site} set-config ai_keys {shlex.quote(entries)} --parse")
+
+
 def main() -> None:
     if len(sys.argv) != 2:
         sys.exit(__doc__)
@@ -132,6 +143,7 @@ def main() -> None:
         step = "installing the apps"
         install([app for app in APPS[template] if app in AFTER_COMPANY])
         apply(org, site)
+        connect_ai(site)
         in_bench(f"bench --site {site} clear-cache")
     except subprocess.CalledProcessError:
         # the failed command carries passwords, so name the step instead of repeating it

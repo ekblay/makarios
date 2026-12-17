@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { createHmac, scryptSync, timingSafeEqual } from "node:crypto";
 import { developmentServices } from "./src/services";
+import { aiGateway, grantCredits, issueKey } from "./src/aiGateway";
 import { ensurePlan, monthlyTotal, paystack, paystackEnabled, paystackMode, toPesewas, validSignature } from "./src/paystack";
 import { cleanAnswer, isAnswered, stepsFor } from "./src/onboarding/questions";
 
@@ -16,7 +17,9 @@ if(process.env.NODE_ENV==="production"&&!process.env.SESSION_SECRET)throw new Er
 const secret = process.env.SESSION_SECRET || "development-only-change-me";
 const demoMode=process.env.NODE_ENV!=="production"||process.env.DEMO_MODE==="true";
 // the raw bytes are kept because Paystack signs them, and a re-serialised body would not match
-app.use(express.json({ limit: "50kb", verify: (req: any, _res, buf) => { req.rawBody = buf; } }));
+const portalJson = express.json({ limit: "50kb", verify: (req: any, _res, buf) => { req.rawBody = buf; } });
+// the AI gateway reads its own bodies: its prompts carry pictures, far past 50 KB
+app.use((req, res, next) => (/^\/(openai|v1)\//.test(req.path) ? next() : portalJson(req, res, next)));
 db.exec(`CREATE TABLE IF NOT EXISTS app_state (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL);`);
 db.exec(`CREATE TABLE IF NOT EXISTS paystack_events (id TEXT PRIMARY KEY, received_at TEXT NOT NULL);`);
 
@@ -62,6 +65,7 @@ if(process.env.ADMIN_EMAIL&&process.env.ADMIN_PASSWORD){
 if (!db.prepare("SELECT id FROM app_state WHERE id=1").get()) db.prepare("INSERT INTO app_state VALUES (1,?)").run(JSON.stringify(initial));
 const read = () => JSON.parse((db.prepare("SELECT data FROM app_state WHERE id=1").get() as {data:string}).data);
 const write = (s:any) => db.prepare("UPDATE app_state SET data=? WHERE id=1").run(JSON.stringify(s));
+app.use(aiGateway({read,write}));
 const migrated=read();
 // templates were renamed from trades to descriptions
 const renamed:any={Photography:"Creative services",Restaurant:"Food and drink"};
@@ -98,7 +102,8 @@ const session = (req:any) => {
 const billingView=(store:any,org:any)=>({
   enabled:paystackEnabled(),mode:paystackMode(),
   amount:org.school?.monthlyPrice===undefined?0:monthlyTotal(org,store.config.addOns),
-  subscribed:Boolean(org.billing?.subscriptionCode),lastPayment:org.billing?.lastPayment||null
+  subscribed:Boolean(org.billing?.subscriptionCode),lastPayment:org.billing?.lastPayment||null,
+  ai:{credits:org.ai?.credits??0,spent:org.ai?.spent??0}
 });
 const view = (store:any,email:string) => {
   const user=store.users[email]; const data=user.orgId?store.orgs[user.orgId]:(Object.values(store.orgs)[0]||{school:{},provisioning:{},notifications:[],team:[],support:[],integrations:[],training:[],audit:[]});
@@ -162,7 +167,10 @@ const buildSite=(orgId:string,email:string)=>{
   building=true;
   let output="",errors="",done=false;
   const finish=(url?:string,failure="",invite?:string)=>{if(done)return;done=true;building=false;finishSite(orgId,url,failure,invite)};
-  const child=spawn("python3",[siteScript,email],{env:{...process.env,DB_PATH:dbPath,PYTHONUNBUFFERED:"1"},stdio:["ignore","pipe","pipe"]});
+  // the site is told where the AI gateway is and given its own key; only the key's hash is kept here
+  const aiEnv:any={};
+  if(process.env.PORTAL_URL){const s=read();aiEnv.MAKARIOS_AI_KEY=issueKey(s,orgId);aiEnv.MAKARIOS_AI_URL=process.env.PORTAL_URL;write(s)}
+  const child=spawn("python3",[siteScript,email],{env:{...process.env,...aiEnv,DB_PATH:dbPath,PYTHONUNBUFFERED:"1"},stdio:["ignore","pipe","pipe"]});
   child.stdout.on("data",data=>{output=(output+data).slice(-20000)});
   child.stderr.on("data",data=>{errors=(errors+data).slice(-20000)});
   child.on("error",error=>{console.error(error);finish(undefined,"The site command could not be started.")});
@@ -185,6 +193,21 @@ app.post("/api/admin/site",requireUser,(req:any,res)=>{
   const entry={id:Date.now(),action:"Site setup started",actor:user.name,time:new Date().toISOString(),orgId,school:org.school.name};
   org.audit.unshift(entry);s.globalAudit.unshift(entry);write(s);
   buildSite(orgId,email);res.status(202).json(view(s,req.email));
+});
+app.post("/api/admin/ai/credits",requireUser,(req:any,res)=>{
+  const s=read(),user=s.users[req.email];if(user.role!=="ADMIN")return res.status(403).json({error:"Administrator access required"});
+  const org=s.orgs[String(req.body.orgId||"")],credits=Number(req.body.credits);
+  if(!org)return res.status(404).json({error:"Business not found"});
+  if(!Number.isInteger(credits)||credits===0||Math.abs(credits)>100000)return res.status(400).json({error:"Enter a whole number of credits, up to 100,000"});
+  grantCredits(s,req.body.orgId,credits);
+  const entry={id:Date.now(),action:`${credits>0?"Added":"Removed"} ${Math.abs(credits)} website builder credits`,actor:user.name,time:new Date().toISOString(),orgId:req.body.orgId,school:org.school.name};
+  org.audit.unshift(entry);s.globalAudit.unshift(entry);write(s);res.json({credits:org.ai.credits,spent:org.ai.spent});
+});
+// Issues a new key, which replaces the old one. Shown once: only its hash is kept. For connecting a site that already exists.
+app.post("/api/admin/ai/key",requireUser,(req:any,res)=>{
+  const s=read(),user=s.users[req.email];if(user.role!=="ADMIN")return res.status(403).json({error:"Administrator access required"});
+  const orgId=String(req.body.orgId||"");if(!s.orgs[orgId])return res.status(404).json({error:"Business not found"});
+  const key=issueKey(s,orgId);write(s);res.json({key,url:process.env.PORTAL_URL||""});
 });
 app.post("/api/provision/retry",requireUser,async(req:any,res)=>{
   const s=read(),user=s.users[req.email];if(!["OWNER","ADMIN"].includes(user.role))return res.status(403).json({error:"Not permitted"});

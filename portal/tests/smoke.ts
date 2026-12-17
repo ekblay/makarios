@@ -16,9 +16,17 @@ const fakePaystack=http.createServer((req,res)=>{
     res.statusCode=404;res.end("{}");
   });
 }).listen(3102);
+const aiCalls:any[]=[];
+const fakeUpstream=http.createServer((req,res)=>{
+  let raw="";req.on("data",c=>raw+=c);req.on("end",()=>{
+    const body=JSON.parse(raw);aiCalls.push({url:req.url,auth:req.headers.authorization,body});
+    if(body.stream){res.setHeader("content-type","text/event-stream");res.write('data: {"choices":[{"delta":{"content":"hi"}}]}\n\n');res.write('data: {"choices":[],"usage":{"prompt_tokens":2000,"completion_tokens":1000}}\n\ndata: [DONE]\n\n');return res.end()}
+    res.setHeader("content-type","application/json");res.end(JSON.stringify({choices:[{message:{content:"hello"}}],usage:{prompt_tokens:1000,completion_tokens:500}}));
+  });
+}).listen(3103);
 const port=3101,dbPath="/tmp/makarios-test.db";
 if(fs.existsSync(dbPath))fs.unlinkSync(dbPath);
-const server=spawn("node",["--import","tsx","server.ts"],{env:{...process.env,PORT:String(port),DB_PATH:dbPath,SESSION_SECRET:"test-secret",SITE_SCRIPT:"tests/fake_site.py",PAYSTACK_SECRET_KEY:"sk_test_fake",PAYSTACK_API_URL:"http://127.0.0.1:3102",PORTAL_URL:"https://portal.test"},stdio:["ignore","pipe","pipe"]});
+const server=spawn("node",["--import","tsx","server.ts"],{env:{...process.env,PORT:String(port),DB_PATH:dbPath,SESSION_SECRET:"test-secret",SITE_SCRIPT:"tests/fake_site.py",PAYSTACK_SECRET_KEY:"sk_test_fake",PAYSTACK_API_URL:"http://127.0.0.1:3102",PORTAL_URL:"https://portal.test",AI_UPSTREAM_URL:"http://127.0.0.1:3103",AI_UPSTREAM_KEY:"upstream-secret",AI_MODELS:"claude-test",AI_PRICES:"claude-test:3:15"},stdio:["ignore","pipe","pipe"]});
 const base=`http://127.0.0.1:${port}`;
 const wait=()=>new Promise<void>((resolve,reject)=>{
   const timer=setTimeout(()=>reject(new Error("Server did not start")),10000);
@@ -229,8 +237,44 @@ try{
   const own=await call("/api/billing/verify",{reference:`mk_${orgId}_42`},payer.cookie);
   assert.equal(own.status,200);
   assert.equal((await call("/api/billing/verify",{reference:"nope"},payer.cookie)).status,400);
+
+  // AI website builder gateway, against a fake provider
+  const ai=await call("/api/login",{email:"admin@makarios.com",password:"demo-access"});
+  const aiOrg=Object.keys((await call("/api/state",undefined,ai.cookie)).data.admin.schools.reduce((o:any,x:any)=>({...o,[x.id]:1}),{})).find(id=>id===orgId)!;
+  assert.equal((await call("/api/admin/ai/credits",{orgId:aiOrg,credits:50},payer.cookie)).status,403,"Only an administrator adds credits");
+  assert.equal((await call("/api/admin/ai/credits",{orgId:aiOrg,credits:1.5},ai.cookie)).status,400);
+  assert.equal((await call("/api/admin/ai/credits",{orgId:aiOrg,credits:50},ai.cookie)).data.credits,50);
+  assert.equal((await call("/api/admin/ai/key",{orgId:aiOrg},payer.cookie)).status,403,"Only an administrator issues keys");
+  const {key}=(await call("/api/admin/ai/key",{orgId:aiOrg},ai.cookie)).data;
+  assert.match(key,/^mkai_/);
+  const gateway=(path:string,key:string|undefined,body?:unknown)=>fetch(base+path,{method:body?"POST":"GET",headers:{"content-type":"application/json",...(key?{authorization:`Bearer ${key}`}:{})},body:body?JSON.stringify(body):undefined});
+  assert.equal((await gateway("/v1/key/balance","mkai_wrong")).status,401,"An unknown key is refused");
+  assert.equal((await gateway("/openai/v1/models",undefined)).status,401,"No key is refused");
+  assert.deepEqual(await (await gateway("/v1/key/balance",key)).json(),{balance:50,spent:0});
+  assert.deepEqual((await (await gateway("/openai/v1/models",key)).json()).data.map((m:any)=>m.id),["claude-test"]);
+  const ask=(extra:any={})=>gateway("/openai/v1/chat/completions",key,{model:"claude-test",messages:[{role:"user",content:"hi"}],...extra});
+  assert.equal((await ask({model:"something-pricey"})).status,400,"Only listed models are served");
+  const plain=await ask();
+  assert.equal(plain.status,200);
+  assert.equal((await plain.json()).choices[0].message.content,"hello");
+  // 1000 tokens in at $3 and 500 out at $15 per million is $0.0105, so 2 credits at 100 credits a dollar
+  assert.deepEqual(await (await gateway("/v1/key/balance",key)).json(),{balance:48,spent:2});
+  assert.equal(aiCalls.at(-1).auth,"Bearer upstream-secret","The provider key is the portal's, never the site's");
+  const streamed=await ask({stream:true});
+  assert.match(await streamed.text(),/\[DONE\]/);
+  assert.equal(aiCalls.at(-1).body.stream_options.include_usage,true,"Streaming asks the provider for usage");
+  // 2000 in and 1000 out is $0.021, so 3 credits
+  assert.deepEqual(await (await gateway("/v1/key/balance",key)).json(),{balance:45,spent:5});
+  assert.equal((await call("/api/admin/ai/credits",{orgId:aiOrg,credits:-45},ai.cookie)).data.credits,0);
+  const empty=await ask();
+  assert.equal(empty.status,402,"An empty balance stops the request");
+  assert.match((await empty.json()).error.message,/out of credit/);
+  assert.equal(aiCalls.length,2,"The empty request never reached the provider");
+  assert.equal((await call("/api/state",undefined,payer.cookie)).data.billing.ai.credits,0);
+  const big=await gateway("/openai/v1/chat/completions",key,{model:"claude-test",messages:[{role:"user",content:"x".repeat(200000)}]});
+  assert.equal(big.status,402,"A large prompt is read, not rejected as too big");
   console.log("Makarios behavioral checks passed");
 }finally{
-  server.kill("SIGTERM");fakePaystack.close();
+  server.kill("SIGTERM");fakePaystack.close();fakeUpstream.close();
   if(fs.existsSync(dbPath))fs.unlinkSync(dbPath);
 }
