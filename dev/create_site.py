@@ -92,6 +92,8 @@ def publish(site: str) -> str:
     Without a certificate (for example the certificate service refusing a request) the site stays on plain http."""
     if not BENCH_DIR:
         return f"http://{site}:8000"
+    # nginx runs as www-data and the bench is private, so it may read only this site's public files
+    in_bench(f"sudo setfacl -m u:www-data:x sites/{site} && mkdir -p sites/{site}/public && sudo setfacl -R -m u:www-data:rX sites/{site}/public && sudo setfacl -R -d -m u:www-data:rX sites/{site}/public")
     in_bench("bench setup nginx --yes >/dev/null && sudo nginx -t && sudo systemctl reload nginx")
     try:
         in_bench(f"sudo certbot certonly --nginx -n -d {site}")

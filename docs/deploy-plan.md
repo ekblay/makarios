@@ -100,6 +100,10 @@ Customers design their website with Frappe Builder's built-in AI assistant, paid
 - [ ] Portal screen: "Build my website" button; media upload; credits shown (balance already appears on the billing screen).
 - [ ] Delete the throwaway site `aitest.localhost` and its test business when done.
 
+### 7c. Static files and permissions
+- [x] The bench folder is private to the `makarios` user, so nginx could not read any site's scripts or stylesheets (every page showed blank). Fixed 21 Dec with ACLs: nginx (www-data) may walk the folders and read only each app's `public` folder, `sites/assets` and each site's `public` folder. Site settings, private files and secrets stay unreadable to it. New sites get the same ACL in `dev/create_site.py`. After any server rebuild, recheck with `sudo -u www-data test -r` on a built asset and expect it to fail on `site_config.json`.
+- [ ] Booking page findings from the demo: it says "No payment today, pay at the property" although the setup chose a 30% deposit, the address repeats the city ("Cape Coast, Cape Coast"), and the page has no photos yet (initials banner).
+
 ### 8. Operations
 - [ ] Uptime check on the portal and one site; alert by email or phone.
 - [ ] Disk, memory and database size alerts.
