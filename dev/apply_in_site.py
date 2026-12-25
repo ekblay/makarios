@@ -1,5 +1,6 @@
 """Runs inside the bench container. Started by apply_setup.py with a template name, encoded answers and optionally a site."""
 
+import re
 import base64
 import json
 import sys
@@ -229,13 +230,24 @@ def hotels_and_stays(answers: dict, business: str, company: str, abbr: str) -> s
     if answers.get("city"):
         place["city"] = answers["city"]
     if answers.get("address"):
-        place["address_line"] = answers["address"]
+        # the booking page prints the city after the address, so a typed-in city would show twice
+        city = re.escape(answers.get("city", "").strip())
+        address = answers["address"].strip()
+        place["address_line"] = (re.sub(rf"[\s,]+{city}[\s,.]*$", "", address, flags=re.I) if city else address) or address
+    percent = DEPOSITS.get(answers.get("deposit"))
+    # Kamra takes online payment in India only. So a deposit means the guest sends a request and the hotel accepts it
+    # once the money arrives: an instant booking with a deposit would wait for an online payment and then expire.
+    place["deposit_pct"] = percent or 0
+    place["booking_mode"] = "Request to Book" if percent else "Instant"
+    place["booking_payment_mode"] = "Advance percent" if percent else "Pay at hotel"
+    place["advance_percent"] = percent or 0
+    if percent:
+        share = "full payment" if percent == 100 else f"a {percent}% deposit"
+        place["house_rules"] = f"To confirm your stay we ask for {share} by Mobile Money. Send your request and we will contact you with the payment details."
     frappe.db.set_value("Property", business, place)
     print(f"  property details set: {', '.join(sorted(place))}")
-    percent = DEPOSITS.get(answers.get("deposit"))
     if percent:
-        frappe.db.set_value("Property", business, "deposit_pct", percent)
-        print(f"  deposit to confirm a stay: {percent}%")
+        print(f"  deposit to confirm a stay: {percent}%, bookings arrive as requests")
     return {"kind", "address", "rooms", "roomTypes", "payments", "deposit", "securityDeposit"}
 
 
