@@ -12,7 +12,22 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
  * Credits: 1 credit is worth AI_CREDITS_PER_USD per dollar of provider cost (default 100, so 1 credit = 1 US cent).
  * What a credit is sold for is a pricing decision made elsewhere.
  */
-export type AiAccount = { keyHash: string; credits: number; spent: number };
+export type AiAccount = { keyHash: string; credits: number; spent: number; period?: string; used?: number };
+/** Credits a plan gives for a period (a month, or the trial). Unused ones do not carry over; bought ones do. */
+export type Allowance = { period: string; credits: number };
+
+const allowanceLeft = (org: any, a: Allowance) => Math.max(0, a.credits - (org.ai?.period === a.period ? org.ai?.used ?? 0 : 0));
+/** What a business can spend now: what is left of its allowance, plus bought credits. */
+export const availableCredits = (org: any, a: Allowance) => allowanceLeft(org, a) + (org.ai?.credits ?? 0);
+
+/** Takes a cost from the allowance first, since that lapses, and the rest from bought credits. */
+function spend(org: any, a: Allowance, cost: number) {
+  const fromAllowance = Math.min(cost, allowanceLeft(org, a));
+  org.ai.used = (org.ai.period === a.period ? org.ai.used ?? 0 : 0) + fromAllowance;
+  org.ai.period = a.period;
+  org.ai.credits = Math.max(0, org.ai.credits - (cost - fromAllowance));
+  org.ai.spent += cost;
+}
 export type Store = { read: () => any; write: (s: any) => void };
 
 const upstreamUrl = () => (process.env.AI_UPSTREAM_URL || "https://api.anthropic.com/v1").replace(/\/$/, "");
@@ -54,7 +69,7 @@ const refuse = (res: any, status: number, message: string) => res.status(status)
 /** Issues a fresh key for a business, keeping only its hash. Returns the key once. */
 export function issueKey(s: any, orgId: string): string {
   const org = s.orgs[orgId], key = newKey();
-  org.ai = { credits: org.ai?.credits ?? 0, spent: org.ai?.spent ?? 0, keyHash: hashKey(key) };
+  org.ai = { ...org.ai, credits: org.ai?.credits ?? 0, spent: org.ai?.spent ?? 0, keyHash: hashKey(key) };
   return key;
 }
 
@@ -65,14 +80,15 @@ export function grantCredits(s: any, orgId: string, credits: number) {
 }
 
 /** Builds the router. It brings its own JSON parser because prompts carry pictures, far past the portal's 50 KB default. */
-export function aiGateway(store: Store) {
+export function aiGateway(store: Store, allowance: (org: any) => Allowance) {
   const router = express.Router();
   const json = express.json({ limit: "25mb" });
 
   router.get("/v1/key/balance", (req, res) => {
-    const found = accountFor(store.read(), bearerOf(req));
+    const s = store.read(), found = accountFor(s, bearerOf(req));
     if (!found) return refuse(res, 401, "Unknown key");
-    res.json({ balance: found.account.credits, spent: found.account.spent });
+    const org = s.orgs[found.orgId];
+    res.json({ balance: availableCredits(org, allowance(org)), spent: found.account.spent });
   });
 
   router.get("/openai/v1/models", (req, res) => {
@@ -81,12 +97,13 @@ export function aiGateway(store: Store) {
   });
 
   router.post("/openai/v1/chat/completions", json, async (req, res) => {
-    const found = accountFor(store.read(), bearerOf(req));
+    const state = store.read(), found = accountFor(state, bearerOf(req));
     if (!found) return refuse(res, 401, "Unknown key");
     if (!gatewayEnabled()) return refuse(res, 503, "The website builder is not switched on yet");
     const body = req.body || {}, model = String(body.model || "").replace(/^[\w-]+\//, "");
     if (!allowedModels().includes(model)) return refuse(res, 400, `The model ${model || "(none)"} is not available`);
-    if (!(found.account.credits > 0)) return refuse(res, 402, "You are out of credit. Buy more to keep designing.");
+    const before = state.orgs[found.orgId];
+    if (!(availableCredits(before, allowance(before)) > 0)) return refuse(res, 402, "You are out of credit. Buy more to keep designing.");
     const stream = body.stream === true;
     const forwarded = { ...body, model, ...(stream ? { stream_options: { include_usage: true } } : {}) };
     let usage: any;
@@ -123,8 +140,7 @@ export function aiGateway(store: Store) {
     const cost = costInCredits(model, usage?.prompt_tokens || 0, usage?.completion_tokens || 0);
     const s = store.read(), org = s.orgs[found.orgId];
     if (org?.ai) {
-      org.ai.credits = Math.max(0, org.ai.credits - cost);
-      org.ai.spent += cost;
+      spend(org, allowance(org), cost);
       store.write(s);
     }
   });

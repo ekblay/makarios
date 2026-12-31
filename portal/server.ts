@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { createHmac, scryptSync, timingSafeEqual } from "node:crypto";
 import { developmentServices } from "./src/services";
-import { aiGateway, allowedModels, grantCredits, issueKey } from "./src/aiGateway";
+import { aiGateway, allowedModels, availableCredits, grantCredits, issueKey, type Allowance } from "./src/aiGateway";
 import { ensurePlan, monthlyTotal, paystack, paystackEnabled, paystackMode, toPesewas, validSignature } from "./src/paystack";
 import { cleanAnswer, isAnswered, stepsFor } from "./src/onboarding/questions";
 
@@ -26,9 +26,9 @@ db.exec(`CREATE TABLE IF NOT EXISTS paystack_events (id TEXT PRIMARY KEY, receiv
 const hash = (password:string,email:string) => scryptSync(password,email.toLowerCase(),32).toString("hex");
 // Proposed prices in GHS a month. Business stays first: it is the default for sign-up and the plan the admin screen edits.
 const planCatalogue=[
-  {id:"business",name:"Business",price:499,trialDays:14,active:true,storageGb:25,summary:"For a business with staff.",includes:["Everything in Solo","Access for your team","Setup help","Training"]},
-  {id:"solo",name:"Solo",price:299,trialDays:14,active:true,storageGb:10,summary:"For running the business yourself.",includes:["A template for your kind of business","A business website","Quotes, invoices and payments","One user"]},
-  {id:"website",name:"Website",price:99,trialDays:14,active:true,storageGb:2,summary:"For getting found online.",includes:["A business website","An enquiry form","Looks right on phones","One user"]}
+  {id:"business",name:"Business",price:800,trialDays:14,active:true,storageGb:25,aiCredits:600,summary:"For a business with staff.",includes:["Everything in Solo","Access for your team","One setup session","One training session","600 AI website credits a month"]},
+  {id:"solo",name:"Solo",price:400,trialDays:14,active:true,storageGb:10,aiCredits:300,summary:"For running the business yourself.",includes:["A template for your kind of business","A business website","Quotes, invoices and payments","300 AI website credits a month","One user"]},
+  {id:"website",name:"Website",price:149,trialDays:14,active:true,storageGb:2,aiCredits:100,summary:"For getting found online.",includes:["A business website","An enquiry form","Looks right on phones","100 AI website credits a month","One user"]}
 ];
 // Proposed prices in GHS. Offered inside the customer portal, only to the plans listed.
 const addOnCatalogue=[
@@ -65,7 +65,6 @@ if(process.env.ADMIN_EMAIL&&process.env.ADMIN_PASSWORD){
 if (!db.prepare("SELECT id FROM app_state WHERE id=1").get()) db.prepare("INSERT INTO app_state VALUES (1,?)").run(JSON.stringify(initial));
 const read = () => JSON.parse((db.prepare("SELECT data FROM app_state WHERE id=1").get() as {data:string}).data);
 const write = (s:any) => db.prepare("UPDATE app_state SET data=? WHERE id=1").run(JSON.stringify(s));
-app.use(aiGateway({read,write}));
 const migrated=read();
 // templates were renamed from trades to descriptions
 const renamed:any={Photography:"Creative services",Restaurant:"Food and drink"};
@@ -75,6 +74,8 @@ for(const org of Object.values(migrated.orgs) as any[]){
   if(was==="Photography"&&org.setup?.answers){org.setup.answers.craft??=["Photography"];delete org.setup.answers.shoots}
 }
 migrated.config??=initial.config;
+// what a plan includes is written here, not edited by staff, so a stored copy follows the code (prices stay as stored)
+for(const plan of migrated.config.plans){const current=planCatalogue.find(p=>p.id===plan.id);if(current){plan.includes=current.includes;plan.aiCredits=current.aiCredits}}
 if(!migrated.config.addOns){migrated.config.plans=initial.config.plans;migrated.config.addOns=initial.config.addOns}
 for(const addOn of addOnCatalogue)if(!migrated.config.addOns.some((a:any)=>a.id===addOn.id))migrated.config.addOns.push(addOn);
 migrated.paymentEvents??=initial.paymentEvents;
@@ -99,11 +100,21 @@ const session = (req:any) => {
     if(parsed.exp<Date.now())return null; return parsed.email;
   }catch{return null}
 };
+// Monthly credits go to businesses that have paid in the last 35 days, or that staff marked as paying. The status word
+// alone is not proof, since an owner can change it. A trial gets a small amount once.
+const trialCredits=()=>Number(process.env.AI_TRIAL_CREDITS??30);
+const monthlyAllowance=(org:any):Allowance=>{
+  if(org.school?.accountStatus==="SUSPENDED")return {period:"suspended",credits:0};
+  const paidAt=Date.parse(org.billing?.lastPayment?.paidAt||""),paid=org.billing?.manual||(paidAt&&Date.now()-paidAt<35*86400000);
+  if(paid)return {period:new Date().toISOString().slice(0,7),credits:planCatalogue.find(p=>p.id===org.school.planId)?.aiCredits??0};
+  return org.school?.subscriptionStatus==="TRIAL"?{period:"trial",credits:trialCredits()}:{period:"none",credits:0};
+};
+app.use(aiGateway({read,write},monthlyAllowance));
 const billingView=(store:any,org:any)=>({
   enabled:paystackEnabled(),mode:paystackMode(),
   amount:org.school?.monthlyPrice===undefined?0:monthlyTotal(org,store.config.addOns),
   subscribed:Boolean(org.billing?.subscriptionCode),lastPayment:org.billing?.lastPayment||null,
-  ai:{credits:org.ai?.credits??0,spent:org.ai?.spent??0}
+  ai:{credits:availableCredits(org,monthlyAllowance(org)),spent:org.ai?.spent??0}
 });
 const view = (store:any,email:string) => {
   const user=store.users[email]; const data=user.orgId?store.orgs[user.orgId]:(Object.values(store.orgs)[0]||{school:{},provisioning:{},notifications:[],team:[],support:[],integrations:[],training:[],audit:[]});
@@ -252,7 +263,7 @@ app.post("/api/admin/action",requireUser,(req:any,res)=>{
   const {action,id}=req.body;
   if(action==="toggle_country"){const item=s.config.countries.find((x:any)=>x.code===id);if(!item)return res.status(404).json({error:"Country not found"});item.active=!item.active}
   else if(action==="publish_blueprint"){const item=s.config.blueprints.find((x:any)=>x.id===id);if(!item)return res.status(404).json({error:"Blueprint not found"});item.version+=1;item.status="PUBLISHED"}
-  else if(action==="activate_subscription"){const org=s.orgs[id];if(!org)return res.status(404).json({error:"Business not found"});org.school.subscriptionStatus="ACTIVE"}
+  else if(action==="activate_subscription"){const org=s.orgs[id];if(!org)return res.status(404).json({error:"Business not found"});org.billing={references:[],...org.billing,manual:true};org.school.subscriptionStatus="ACTIVE"}
   else if(action==="toggle_school"){const org=s.orgs[id];if(!org)return res.status(404).json({error:"Business not found"});org.school.accountStatus=org.school.accountStatus==="SUSPENDED"?"ACTIVE":"SUSPENDED"}
   else if(action==="toggle_workspace"){const org=s.orgs[id];if(!org)return res.status(404).json({error:"Business not found"});org.school.workspaceStatus=org.school.workspaceStatus==="SUSPENDED"?"ACTIVE":"SUSPENDED"}
   else if(action==="close_support"){let found=false;for(const org of Object.values(s.orgs) as any[]){const ticket=org.support.find((x:any)=>x.id===id);if(ticket){ticket.status="Closed";found=true}}if(!found)return res.status(404).json({error:"Ticket not found"})}

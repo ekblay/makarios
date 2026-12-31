@@ -26,7 +26,7 @@ const fakeUpstream=http.createServer((req,res)=>{
 }).listen(3103);
 const port=3101,dbPath="/tmp/makarios-test.db";
 if(fs.existsSync(dbPath))fs.unlinkSync(dbPath);
-const server=spawn("node",["--import","tsx","server.ts"],{env:{...process.env,PORT:String(port),DB_PATH:dbPath,SESSION_SECRET:"test-secret",SITE_SCRIPT:"tests/fake_site.py",PAYSTACK_SECRET_KEY:"sk_test_fake",PAYSTACK_API_URL:"http://127.0.0.1:3102",PORTAL_URL:"https://portal.test",AI_UPSTREAM_URL:"http://127.0.0.1:3103",AI_UPSTREAM_KEY:"upstream-secret",AI_MODELS:"claude-test",AI_PRICES:"claude-test:3:15"},stdio:["ignore","pipe","pipe"]});
+const server=spawn("node",["--import","tsx","server.ts"],{env:{...process.env,PORT:String(port),DB_PATH:dbPath,SESSION_SECRET:"test-secret",SITE_SCRIPT:"tests/fake_site.py",PAYSTACK_SECRET_KEY:"sk_test_fake",PAYSTACK_API_URL:"http://127.0.0.1:3102",PORTAL_URL:"https://portal.test",AI_UPSTREAM_URL:"http://127.0.0.1:3103",AI_UPSTREAM_KEY:"upstream-secret",AI_MODELS:"claude-test",AI_PRICES:"claude-test:3:15",AI_TRIAL_CREDITS:"0"},stdio:["ignore","pipe","pipe"]});
 const base=`http://127.0.0.1:${port}`;
 const wait=()=>new Promise<void>((resolve,reject)=>{
   const timer=setTimeout(()=>reject(new Error("Server did not start")),10000);
@@ -65,7 +65,7 @@ try{
 
   const tier={owner:"Ama Sika",password:"secure-pass",school:"Sika Studio",city:"Accra",students:10,type:"Creative services"};
   const website=await call("/api/onboarding",{...tier,email:`web-${Date.now()}@sika.test`,planId:"website"});
-  assert.equal(website.data.school.monthlyPrice,99,"The chosen plan sets the price");
+  assert.equal(website.data.school.monthlyPrice,149,"The chosen plan sets the price");
   assert.equal((await call("/api/onboarding",{...tier,email:`bad-${Date.now()}@sika.test`,planId:"free-forever"})).status,400,"Unknown plan rejected");
 
   const buy=(id:string,quantity:number)=>call("/api/addons",{id,quantity},website.cookie);
@@ -111,7 +111,7 @@ try{
 
   assert.equal((await call("/api/addons",{id:"social",quantity:1},website.cookie)).status,400,"Not on the Website plan");
   const moved=found((await act("change_plan",sika.id,"solo")).data,sika.id);
-  assert.equal(moved.monthlyPrice,299,"A plan change sets the new price");
+  assert.equal(moved.monthlyPrice,400,"A plan change sets the new price");
   assert.equal(moved.addOns.storage,2,"Storage carries over");
   assert.equal(moved.addOns.setup,1,"An open request survives a plan change");
   assert.equal((await act("change_plan",sika.id,"nope")).status,400);
@@ -130,7 +130,7 @@ try{
   assert.equal(priced.data.admin.config.addOns[0].price,45);
   const solo=await call("/api/admin/config",{planId:"solo",price:320,storageGb:12},admin.cookie);
   assert.equal(solo.data.admin.config.plans.find((p:any)=>p.id==="solo").storageGb,12);
-  assert.equal(found(solo.data,sika.id).monthlyPrice,299,"Existing customers keep their price");
+  assert.equal(found(solo.data,sika.id).monthlyPrice,400,"Existing customers keep their price");
   assert.equal((await call("/api/admin/config",{planId:"solo",price:-1},admin.cookie)).status,400);
 
   const newcomer=await call("/api/onboarding",{owner:"Efua Owusu",email:"efua@chop.test",school:"Efua Chop Bar",city:"Accra",students:1,type:"Food and drink",password:"a-long-password",planId:"solo"});
@@ -239,8 +239,10 @@ try{
   assert.equal((await call("/api/billing/verify",{reference:"nope"},payer.cookie)).status,400);
 
   // AI website builder gateway, against a fake provider
+  const designer=await call("/api/onboarding",{owner:"Ata Design",email:"ata@design.test",school:"Ata Design",city:"Accra",type:"Creative services",password:"a-long-password",planId:"business"});
   const ai=await call("/api/login",{email:"admin@makarios.com",password:"demo-access"});
-  const aiOrg=Object.keys((await call("/api/state",undefined,ai.cookie)).data.admin.schools.reduce((o:any,x:any)=>({...o,[x.id]:1}),{})).find(id=>id===orgId)!;
+  const designerId=(await call("/api/state",undefined,ai.cookie)).data.admin.schools.find((x:any)=>x.name==="Ata Design").id;
+  const aiOrg=Object.keys((await call("/api/state",undefined,ai.cookie)).data.admin.schools.reduce((o:any,x:any)=>({...o,[x.id]:1}),{})).find(id=>id===designerId)!;
   assert.equal((await call("/api/admin/ai/credits",{orgId:aiOrg,credits:50},payer.cookie)).status,403,"Only an administrator adds credits");
   assert.equal((await call("/api/admin/ai/credits",{orgId:aiOrg,credits:1.5},ai.cookie)).status,400);
   assert.equal((await call("/api/admin/ai/credits",{orgId:aiOrg,credits:50},ai.cookie)).data.credits,50);
@@ -270,9 +272,12 @@ try{
   assert.equal(empty.status,402,"An empty balance stops the request");
   assert.match((await empty.json()).error.message,/out of credit/);
   assert.equal(aiCalls.length,2,"The empty request never reached the provider");
-  assert.equal((await call("/api/state",undefined,payer.cookie)).data.billing.ai.credits,0);
+  assert.equal((await call("/api/state",undefined,designer.cookie)).data.billing.ai.credits,0);
   const big=await gateway("/openai/v1/chat/completions",key,{model:"claude-test",messages:[{role:"user",content:"x".repeat(200000)}]});
   assert.equal(big.status,402,"A large prompt is read, not rejected as too big");
+  // monthly allowance: only a paid business gets its plan's credits
+  assert.equal((await send({event:"charge.success",data:{id:779,reference:"mk_x_3",amount:pesewas,currency:"GHS",paid_at:new Date().toISOString(),customer:{email:"yaw@pay.test"},metadata:{orgId}}})).status,200);
+  assert.equal((await call("/api/state",undefined,payer.cookie)).data.billing.ai.credits,600,"A paid Business plan has 600 credits this month");
   console.log("Makarios behavioral checks passed");
 }finally{
   server.kill("SIGTERM");fakePaystack.close();fakeUpstream.close();

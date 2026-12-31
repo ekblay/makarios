@@ -8,6 +8,7 @@
 | 2026-12-11 | Restaurants build on URY, pending the compatibility test. |
 | 2026-12-11 | The admin console is its own piece of work, covering customers, subscriptions, payments, sites and storage. |
 | 2026-12-11 | Three plans: Website, Solo and Business. Storage beyond the plan is charged to the customer. Plan prices (GHS 99, 299, 499 a month) are proposals until costed. |
+| 2026-12-31 | Prices are Website GHS 149, Solo GHS 400 and Business GHS 800 a month (replacing 99, 299, 499). Business includes one setup and one training session. Monthly AI website credits: 100, 300 and 600, for businesses that have paid; a trial gets 30 once. Files move to DigitalOcean Spaces. |
 | 2026-12-11 | Add-ons are bought inside the customer portal: extra storage GHS 40 per 10 GB a month, team access GHS 150 a month, setup help GHS 300 once, training GHS 200 once. Confirmed. |
 | 2026-12-11 | The setup questions for photography and restaurants are confirmed. They live in `portal/src/onboarding/questions.ts`. |
 | 2026-12-11 | Next templates, in proposal: personal brand, musicians and freelancers, hotels and hospitality. See `templates-next.md`. |
