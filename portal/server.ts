@@ -26,18 +26,20 @@ db.exec(`CREATE TABLE IF NOT EXISTS paystack_events (id TEXT PRIMARY KEY, receiv
 const hash = (password:string,email:string) => scryptSync(password,email.toLowerCase(),32).toString("hex");
 // Proposed prices in GHS a month. Business stays first: it is the default for sign-up and the plan the admin screen edits.
 const planCatalogue=[
-  {id:"business",name:"Business",price:800,trialDays:14,active:true,storageGb:25,aiCredits:600,summary:"For a business with staff.",includes:["Everything in Solo","Access for your team","One setup session","One training session","600 AI website credits a month"]},
-  {id:"solo",name:"Solo",price:400,trialDays:14,active:true,storageGb:10,aiCredits:300,summary:"For running the business yourself.",includes:["A template for your kind of business","A business website","Quotes, invoices and payments","300 AI website credits a month","One user"]},
+  {id:"business",name:"Business",price:699,trialDays:14,active:true,storageGb:50,aiCredits:800,summary:"For a business with staff.",includes:["Everything in Solo","Up to 5 people","Instagram and Messenger","One setup session","One training session","800 AI website credits a month"]},
+  {id:"solo",name:"Solo",price:349,trialDays:14,active:true,storageGb:10,aiCredits:300,summary:"For running the business yourself.",includes:["A template for your kind of business","A business website","Quotes, invoices and payments","300 AI website credits a month","One user"]},
   {id:"website",name:"Website",price:149,trialDays:14,active:true,storageGb:2,aiCredits:100,summary:"For getting found online.",includes:["A business website","An enquiry form","Looks right on phones","100 AI website credits a month","One user"]}
 ];
 // Proposed prices in GHS. Offered inside the customer portal, only to the plans listed.
 const addOnCatalogue=[
   {id:"storage",name:"Extra storage",description:"10 GB more for photos and records.",price:40,billing:"month",gb:10,max:20,plans:["website","solo","business"]},
-  {id:"team",name:"Team access",description:"Invite people to sign in and do their own work.",price:150,billing:"month",max:1,plans:["solo"]},
+  {id:"team",name:"Team access",description:"Up to 3 people can sign in, counting you.",price:250,billing:"month",max:1,plans:["solo"]},
   {id:"setup",name:"Setup help",description:"We set up your workspace with you.",price:300,billing:"once",max:1,plans:["website","solo"]},
   {id:"training",name:"Training session",description:"A guided session on using Makarios.",price:200,billing:"once",max:1,plans:["website","solo"]},
   // billed monthly, but staff have to connect the accounts first, so it also shows up as a request
-  {id:"social",name:"Instagram and Messenger",description:"Bring Instagram and Facebook Messenger messages into your inbox, beside WhatsApp and email.",price:120,billing:"month",needsSetup:true,max:1,plans:["solo","business"]}
+  {id:"social",name:"Instagram and Messenger",description:"Bring Instagram and Facebook Messenger messages into your inbox, beside WhatsApp and email.",price:120,billing:"month",needsSetup:true,max:1,plans:["solo","business"],includedIn:["business"]},
+  // bought as a request: staff mark it done once paid, which adds the credits
+  {id:"credits",name:"500 AI credits",description:"More prompts for the website builder. They do not lapse.",price:120,billing:"once",credits:500,max:1,plans:["website","solo","business"]}
 ];
 const schoolData = (name="Ama Studio",owner="Ama Mensah",plan=planCatalogue[1],sample=true) => ({
   school:{name,country:"Ghana",countryCode:"GH",currency:"GHS",city:"Accra",students:sample?426:0,type:"Creative services",plan:plan.name,planId:plan.id,monthlyPrice:plan.price,trialEnds:new Date(Date.now()+plan.trialDays*86400000).toISOString().slice(0,10),domain:"Not connected",workspace:"Preparing",workspaceStatus:"ACTIVE",accountStatus:"ACTIVE",subscriptionStatus:"TRIAL",dataMode:sample?"SAMPLE":"LIVE",metrics:sample?{feesCollected:82,feesAmount:24850,applications:34,parentRequests:5}:{feesCollected:0,feesAmount:0,applications:0,parentRequests:0}},
@@ -76,6 +78,7 @@ for(const org of Object.values(migrated.orgs) as any[]){
 migrated.config??=initial.config;
 // what a plan includes is written here, not edited by staff, so a stored copy follows the code (prices stay as stored)
 for(const plan of migrated.config.plans){const current=planCatalogue.find(p=>p.id===plan.id);if(current){plan.includes=current.includes;plan.aiCredits=current.aiCredits}}
+for(const addOn of migrated.config.addOns){const current:any=addOnCatalogue.find(a=>a.id===addOn.id);if(current)Object.assign(addOn,{description:current.description,plans:current.plans,includedIn:current.includedIn,credits:current.credits})}
 if(!migrated.config.addOns){migrated.config.plans=initial.config.plans;migrated.config.addOns=initial.config.addOns}
 for(const addOn of addOnCatalogue)if(!migrated.config.addOns.some((a:any)=>a.id===addOn.id))migrated.config.addOns.push(addOn);
 migrated.paymentEvents??=initial.paymentEvents;
@@ -287,6 +290,7 @@ app.post("/api/admin/action",requireUser,(req:any,res)=>{
       const addOn=s.config.addOns.find((a:any)=>a.id===value&&(a.billing==="once"||a.needsSetup));
       if(!addOn||!org.addOns?.[addOn.id]||org.addOnsDone?.[addOn.id])return res.status(400).json({error:"That request is not open"});
       // a monthly add-on stays on the bill once it is connected, a one-off simply ends
+      if(addOn.credits)grantCredits(s,id,addOn.credits);
       if(addOn.needsSetup)org.addOnsDone={...org.addOnsDone,[addOn.id]:true};else org.addOns[addOn.id]=0;
     }
   }
@@ -299,7 +303,10 @@ app.post("/api/team",requireUser,(req:any,res)=>{
   const s=read(),user=s.users[req.email];if(user.role!=="OWNER"||!user.orgId)return res.status(403).json({error:"Only the business owner can invite teammates"});
   if(!validEmail(req.body.email)||!text(req.body.name))return res.status(400).json({error:"Enter a valid teammate name and email"});
   const planId=s.orgs[user.orgId].school.planId;
-  if(["solo","website"].includes(planId)&&!s.orgs[user.orgId].addOns?.team)return res.status(403).json({error:"Your plan is for one user. Add team access to invite people."});
+  // the owner counts as one of the people
+  const people=planId==="business"?5:planId==="solo"&&s.orgs[user.orgId].addOns?.team?3:1;
+  if(people===1)return res.status(403).json({error:"Your plan is for one user. Add team access to invite people."});
+  if(s.orgs[user.orgId].team.length>=people)return res.status(403).json({error:`Your plan allows ${people} people, counting you.`});
   s.orgs[user.orgId].team.push({id:Date.now(),name:req.body.name.trim(),email:req.body.email.toLowerCase(),role:"Administrator",status:"Invited"});write(s);res.json(view(s,req.email));
 });
 app.post("/api/setup",requireUser,(req:any,res)=>{

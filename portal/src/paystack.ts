@@ -15,7 +15,7 @@ export const toPesewas = (ghs: number) => Math.round(ghs * 100);
 /** The cedis a business pays each month: plan price plus every monthly add-on it has chosen. */
 export function monthlyTotal(org: any, addOnCatalogue: any[]): number {
   const extras = addOnCatalogue
-    .filter((a: any) => a.billing === "month")
+    .filter((a: any) => a.billing === "month" && !a.includedIn?.includes(org.school.planId))
     .reduce((sum: number, a: any) => sum + a.price * (org.addOns?.[a.id] || 0), 0);
   return Number(org.school.monthlyPrice) + extras;
 }

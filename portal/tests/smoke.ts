@@ -111,7 +111,7 @@ try{
 
   assert.equal((await call("/api/addons",{id:"social",quantity:1},website.cookie)).status,400,"Not on the Website plan");
   const moved=found((await act("change_plan",sika.id,"solo")).data,sika.id);
-  assert.equal(moved.monthlyPrice,400,"A plan change sets the new price");
+  assert.equal(moved.monthlyPrice,349,"A plan change sets the new price");
   assert.equal(moved.addOns.storage,2,"Storage carries over");
   assert.equal(moved.addOns.setup,1,"An open request survives a plan change");
   assert.equal((await act("change_plan",sika.id,"nope")).status,400);
@@ -130,7 +130,7 @@ try{
   assert.equal(priced.data.admin.config.addOns[0].price,45);
   const solo=await call("/api/admin/config",{planId:"solo",price:320,storageGb:12},admin.cookie);
   assert.equal(solo.data.admin.config.plans.find((p:any)=>p.id==="solo").storageGb,12);
-  assert.equal(found(solo.data,sika.id).monthlyPrice,400,"Existing customers keep their price");
+  assert.equal(found(solo.data,sika.id).monthlyPrice,349,"Existing customers keep their price");
   assert.equal((await call("/api/admin/config",{planId:"solo",price:-1},admin.cookie)).status,400);
 
   const newcomer=await call("/api/onboarding",{owner:"Efua Owusu",email:"efua@chop.test",school:"Efua Chop Bar",city:"Accra",students:1,type:"Food and drink",password:"a-long-password",planId:"solo"});
@@ -277,7 +277,17 @@ try{
   assert.equal(big.status,402,"A large prompt is read, not rejected as too big");
   // monthly allowance: only a paid business gets its plan's credits
   assert.equal((await send({event:"charge.success",data:{id:779,reference:"mk_x_3",amount:pesewas,currency:"GHS",paid_at:new Date().toISOString(),customer:{email:"yaw@pay.test"},metadata:{orgId}}})).status,200);
-  assert.equal((await call("/api/state",undefined,payer.cookie)).data.billing.ai.credits,600,"A paid Business plan has 600 credits this month");
+  assert.equal((await call("/api/state",undefined,payer.cookie)).data.billing.ai.credits,800,"A paid Business plan has 800 credits this month");
+
+  // team limits, the social inbox and credit packs
+  const invite5=(n:number)=>call("/api/team",{name:`Mate ${n}`,email:`mate${n}@pay.test`},payer.cookie);
+  for(const n of [1,2,3,4])assert.equal((await invite5(n)).status,200);
+  assert.equal((await invite5(5)).status,403,"Business stops at 5 people, counting the owner");
+  const withSocial=await call("/api/addons",{id:"social",quantity:1},payer.cookie);
+  assert.equal(withSocial.data.billing.amount,price,"Instagram and Messenger cost nothing extra on Business");
+  assert.equal((await call("/api/addons",{id:"credits",quantity:1},payer.cookie)).data.billing.amount,price,"A credit pack is not a monthly charge");
+  assert.equal((await call("/api/admin/action",{action:"complete_request",id:orgId,value:"credits"},ai.cookie)).status,200);
+  assert.equal((await call("/api/state",undefined,payer.cookie)).data.billing.ai.credits,1300,"Marking the pack done adds its 500 credits");
   console.log("Makarios behavioral checks passed");
 }finally{
   server.kill("SIGTERM");fakePaystack.close();fakeUpstream.close();

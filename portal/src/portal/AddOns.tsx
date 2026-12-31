@@ -39,7 +39,7 @@ export function AddOns({ state, save }: Props) {
             <article key={a.id} className={quantity ? "on" : ""}>
               <h2>{a.name}</h2>
               <p>{a.description}</p>
-              <strong>{currency} {a.price}<small> {a.billing === "month" ? "a month" : "once"}</small></strong>
+              <strong>{a.includedIn?.includes(school.planId) ? "Included" : <>{currency} {a.price}<small> {a.billing === "month" ? "a month" : "once"}</small></>}</strong>
               {a.max > 1 ? (
                 <div className="stepper">
                   <button aria-label={`Remove ${a.name}`} disabled={waiting || quantity === 0} onClick={() => change(a.id, quantity - 1)}><Minus /></button>
@@ -65,6 +65,6 @@ export function AddOns({ state, save }: Props) {
 /** Plan price plus every monthly add-on, in the business's currency. */
 export function monthlyTotal(state: any): number {
   return state.catalog.addOns
-    .filter((a: any) => a.billing === "month")
+    .filter((a: any) => a.billing === "month" && !a.includedIn?.includes(state.school.planId))
     .reduce((total: number, a: any) => total + a.price * (state.addOns?.[a.id] || 0), state.school.monthlyPrice);
 }
