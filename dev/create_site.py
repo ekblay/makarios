@@ -110,6 +110,12 @@ def publish(site: str) -> str:
         return f"http://{site}"
 
 
+def link_files(site: str) -> None:
+    """Keeps the site's uploaded files in Spaces, on servers that have the bucket mounted."""
+    if Path("/mnt/spaces").is_mount():
+        subprocess.run([str(Path(__file__).parent / "spaces" / "link_site.sh"), site], check=True)
+
+
 def connect_ai(site: str) -> None:
     """Points the website builder at the portal's AI gateway, with the key the portal issued for this business."""
     url, key = os.environ.get("MAKARIOS_AI_URL"), os.environ.get("MAKARIOS_AI_KEY")
@@ -150,6 +156,7 @@ def main() -> None:
         install([app for app in APPS[template] if app in AFTER_COMPANY])
         apply(org, site)
         connect_ai(site)
+        link_files(site)
         in_bench(f"bench --site {site} clear-cache")
     except subprocess.CalledProcessError:
         # the failed command carries passwords, so name the step instead of repeating it

@@ -124,3 +124,19 @@ Customers design their website with Frappe Builder's built-in AI assistant, paid
 - Shared server: one busy customer can slow the others.
 - Domain pointing is manual until automated; each takes a few minutes plus waiting for DNS.
 - One server is a single point of failure until a second one exists. Backups and a tested restore are what protect us meanwhile.
+
+## 7d. File storage (DigitalOcean Spaces)
+
+Uploaded files live in the private bucket `makarios-files-777855` (ams3, $5 a month for 250 GB). The server mounts it at
+`/mnt/spaces` (`dev/spaces/setup.sh`), and each site's `public/files` and `private/files` are links into it
+(`dev/spaces/link_site.sh`, run by `create_site.py` for new sites). The server's key can only read and write that bucket.
+
+Checked on the demo hotel site: upload, public download, private file refused without a login, nginx can read private
+files, deletion reaches the bucket, and other server accounts cannot open the mount.
+
+Open:
+
+- A signed-in download of a private file has not been tried end to end.
+- `bench backup --with-files` would archive the links, not the files. Settle this when backups are set up.
+- Dropping a site leaves its files in the bucket.
+- Plan storage limits are still not enforced.
