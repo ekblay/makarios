@@ -19,9 +19,9 @@ import os
 from apply_setup import BENCH_DIR, ROOT, apply, encode, find_account, in_bench, load_state, ready_customer
 
 APPS = {
-    "Creative services": ["erpnext", "payments", "frappe_paystack", "crm", "builder"],
+    "Creative services": ["erpnext", "payments", "frappe_paystack", "crm", "builder", "makarios_core"],
     "Hotels and stays": ["erpnext", "payments", "frappe_paystack", "kamra", "makarios_core", "builder"],
-    "Food and drink": ["erpnext", "payments", "frappe_paystack", "ury", "builder"],
+    "Food and drink": ["erpnext", "payments", "frappe_paystack", "ury", "builder", "makarios_core"],
     "Musicians and freelancers": ["erpnext", "payments", "frappe_paystack", "crm", "builder", "frappe_whatsapp", "makarios_core"],
     "Personal brand": ["erpnext", "payments", "frappe_paystack", "crm", "builder", "frappe_whatsapp", "makarios_core"],
 }
@@ -116,6 +116,16 @@ def link_files(site: str) -> None:
         subprocess.run([str(Path(__file__).parent / "spaces" / "link_site.sh"), site], check=True)
 
 
+def connect_sso(site: str) -> None:
+    """Lets the portal sign the owner into this site, with the key the two share."""
+    secret, portal = os.environ.get("MAKARIOS_SSO_SECRET"), os.environ.get("MAKARIOS_PORTAL_URL")
+    if not secret:
+        return
+    in_bench(f"bench --site {site} set-config makarios_sso_secret {shlex.quote(secret)}")
+    if portal:
+        in_bench(f"bench --site {site} set-config makarios_portal_url {shlex.quote(portal)}")
+
+
 def connect_ai(site: str) -> None:
     """Points the website builder at the portal's AI gateway, with the key the portal issued for this business."""
     url, key = os.environ.get("MAKARIOS_AI_URL"), os.environ.get("MAKARIOS_AI_KEY")
@@ -156,6 +166,7 @@ def main() -> None:
         install([app for app in APPS[template] if app in AFTER_COMPANY])
         apply(org, site)
         connect_ai(site)
+        connect_sso(site)
         link_files(site)
         in_bench(f"bench --site {site} clear-cache")
     except subprocess.CalledProcessError:

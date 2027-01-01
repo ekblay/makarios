@@ -140,3 +140,14 @@ Open:
 - `bench backup --with-files` would archive the links, not the files. Settle this when backups are set up.
 - Dropping a site leaves its files in the bucket.
 - Plan storage limits are still not enforced.
+
+## 7e. One sign-in
+
+The owner signs in to the portal only. **Open workspace** (and "Sign in with Makarios" on a site's login page) goes to
+`/open-site`, which asks the portal for a pass: signed for that one site, good for 60 seconds and one use. The site
+(`makarios_core/sso.py`) checks it and starts the owner's session. The key for each site is derived from
+`SESSION_SECRET` and the business id, so **changing `SESSION_SECRET` means setting `makarios_sso_secret` again on every
+site**. Every template now installs `makarios_core`.
+
+Limits: owners only (teammates have no portal accounts yet), and logging out of the portal does not end a site session.
+The invite link still works for anyone who wants a separate site password.

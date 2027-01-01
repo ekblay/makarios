@@ -15,3 +15,6 @@ kamra_localization = {"Ghana": "makarios_core.ghana"}
 
 after_install = "makarios_core.kamra_setup.run"
 after_migrate = "makarios_core.kamra_setup.run"
+
+# "Sign in with Makarios" on the login page
+web_include_js = "/assets/makarios_core/js/sso_login.js"

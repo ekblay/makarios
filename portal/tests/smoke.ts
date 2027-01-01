@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import http from "node:http";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { ssoSecret } from "../src/sso";
 import fs from "node:fs";
 
 const paystackCalls:{path:string;body:any}[]=[];
@@ -288,6 +289,20 @@ try{
   assert.equal((await call("/api/addons",{id:"credits",quantity:1},payer.cookie)).data.billing.amount,price,"A credit pack is not a monthly charge");
   assert.equal((await call("/api/admin/action",{action:"complete_request",id:orgId,value:"credits"},ai.cookie)).status,200);
   assert.equal((await call("/api/state",undefined,payer.cookie)).data.billing.ai.credits,1300,"Marking the pack done adds its 500 credits");
+  // one sign-in: only the owner of a built site gets a pass, and the site can check it
+  assert.equal((await call("/api/site/pass",{})).status,401,"A pass needs a session");
+  assert.equal((await call("/api/site/pass",{},ai.cookie)).status,403,"Staff get no pass");
+  assert.equal((await call("/api/site/pass",{},payer.cookie)).status,409,"No pass before the site exists");
+  const efua=await call("/api/login",{email:"efua@chop.test",password:"a-long-password"});
+  const pass=await call("/api/site/pass",{},efua.cookie);
+  assert.equal(pass.status,200);
+  const target=new URL(pass.data.url);
+  assert.equal(target.origin,"http://efua-chop-bar.localhost:8000");
+  assert.equal(target.pathname,"/api/method/makarios_core.sso.login");
+  const token=target.searchParams.get("token")!,sso=(await call("/api/state",undefined,ai.cookie)).data.admin.schools.find((x:any)=>x.name==="Efua Chop Bar").id;
+  // the site's own reader, in Python, has to accept what the portal signs
+  const read=spawnSync("python3",["-c","import sys,time,json;from makarios_core.passes import read_pass;d=read_pass(sys.argv[1],sys.argv[2],sys.argv[3],time.time());print(json.dumps(d))",token,ssoSecret("test-secret",sso),"efua-chop-bar.localhost"],{env:{...process.env,PYTHONPATH:"../apps/makarios_core"},encoding:"utf8"});
+  assert.equal(JSON.parse(read.stdout).email,"efua@chop.test",read.stderr);
   console.log("Makarios behavioral checks passed");
 }finally{
   server.kill("SIGTERM");fakePaystack.close();fakeUpstream.close();

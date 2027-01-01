@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { createHmac, scryptSync, timingSafeEqual } from "node:crypto";
 import { developmentServices } from "./src/services";
+import { signPass, ssoSecret } from "./src/sso";
 import { aiGateway, allowedModels, availableCredits, grantCredits, issueKey, type Allowance } from "./src/aiGateway";
 import { ensurePlan, monthlyTotal, paystack, paystackEnabled, paystackMode, toPesewas, validSignature } from "./src/paystack";
 import { cleanAnswer, isAnswered, stepsFor } from "./src/onboarding/questions";
@@ -177,6 +178,20 @@ const finishSite=(orgId:string,url:string|undefined,failure:string,invite?:strin
   const entry={id:Date.now(),action:url?"Site set up":"Site setup failed",actor:"System",time:new Date().toISOString(),orgId,school:org.school.name};
   org.audit.unshift(entry);s.globalAudit.unshift(entry);write(s);
 };
+// Signs an owner into their own site. Staff and teammates get no pass.
+app.post("/api/site/pass",requireUser,(req:any,res)=>{
+  const s=read(),user=s.users[req.email],org=user.orgId?s.orgs[user.orgId]:undefined;
+  if(user.role!=="OWNER"||!org)return res.status(403).json({error:"Only the business owner can open the workspace"});
+  if(org.school.accountStatus==="SUSPENDED")return res.status(423).json({error:"This account is suspended. Contact Makarios support."});
+  if(!org.provisioning?.url)return res.status(409).json({error:"Your workspace is not ready yet"});
+  const site=new URL(org.provisioning.url);
+  // a pass sent over plain http could be read on the way
+  if(process.env.NODE_ENV==="production"&&site.protocol!=="https:")return res.status(409).json({error:"Your site is not secure yet. Contact Makarios support."});
+  const entry={id:Date.now(),action:"Opened workspace",actor:user.name,time:new Date().toISOString(),orgId:user.orgId,school:org.school.name};
+  org.audit.unshift(entry);s.globalAudit.unshift(entry);write(s);
+  res.setHeader("Cache-Control","no-store");
+  res.json({url:`${site.origin}/api/method/makarios_core.sso.login?token=${signPass(ssoSecret(secret,user.orgId),site.hostname,user.email)}`});
+});
 const buildSite=(orgId:string,email:string)=>{
   building=true;
   let output="",errors="",done=false;
@@ -184,7 +199,8 @@ const buildSite=(orgId:string,email:string)=>{
   // the site is told where the AI gateway is and given its own key; only the key's hash is kept here
   const aiEnv:any={};
   if(process.env.PORTAL_URL){const s=read();aiEnv.MAKARIOS_AI_KEY=issueKey(s,orgId);aiEnv.MAKARIOS_AI_URL=process.env.PORTAL_URL;aiEnv.MAKARIOS_AI_MODEL=allowedModels()[0];write(s)}
-  const child=spawn("python3",[siteScript,email],{env:{...process.env,...aiEnv,DB_PATH:dbPath,PYTHONUNBUFFERED:"1"},stdio:["ignore","pipe","pipe"]});
+  const ssoEnv={MAKARIOS_SSO_SECRET:ssoSecret(secret,orgId),MAKARIOS_PORTAL_URL:process.env.PORTAL_URL||""};
+  const child=spawn("python3",[siteScript,email],{env:{...process.env,...aiEnv,...ssoEnv,DB_PATH:dbPath,PYTHONUNBUFFERED:"1"},stdio:["ignore","pipe","pipe"]});
   child.stdout.on("data",data=>{output=(output+data).slice(-20000)});
   child.stderr.on("data",data=>{errors=(errors+data).slice(-20000)});
   child.on("error",error=>{console.error(error);finish(undefined,"The site command could not be started.")});
