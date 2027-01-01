@@ -1,4 +1,5 @@
 import "./admin.css";
+import { when } from "../when";
 import { useEffect, useState } from "react";
 import { Activity, CreditCard, Inbox, LayoutDashboard, LogOut, Settings, Tags, Users } from "lucide-react";
 import { Link, NavLink, Navigate, Route, Routes, useParams } from "react-router-dom";
@@ -12,7 +13,6 @@ type Send = (url: string, body: unknown) => Promise<void>;
 type Props = { state: any; send: Send; logout: () => void };
 
 const money = (amount: number, currency = "GHS") => `${currency} ${amount.toLocaleString()}`;
-const when = (time: string) => (Number.isNaN(Date.parse(time)) ? time : new Date(time).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }));
 
 const total = (customer: any, catalog: any) => monthlyTotal({ school: customer, addOns: customer.addOns, catalog });
 const storageGb = (customer: any, catalog: any) => {
@@ -290,7 +290,7 @@ function Payments({ state, send }: { state: any; send: Send }) {
       <section className="ad-card">
         {paymentEvents.map((e: any) => (
           <div className="ad-row" key={e.id}>
-            <div><b>{e.school}</b><small>{money(e.amount)} · {e.time}</small></div>
+            <div><b>{e.school}</b><small>{money(e.amount)} · {when(e.time)}</small></div>
             <div className="ad-actions end">
               <Badge value={e.status} />
               {e.status !== "CONFIRMED" && <Confirm label="Mark received" question="Money received?" disabled={busy} onConfirm={() => run(() => send("/api/admin/action", { action: "confirm_payment", id: e.id }))} />}

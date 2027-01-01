@@ -142,7 +142,7 @@ app.post("/api/login",(req,res)=>{
   if(!user||!text(supplied,8,100)||user.passwordHash!==hash(supplied,email))return res.status(401).json({error:"Email or password is incorrect"});
   if(user.orgId&&s.orgs[user.orgId]?.school.accountStatus==="SUSPENDED")return res.status(423).json({error:"This account is suspended. Contact Makarios support."});
   res.setHeader("Set-Cookie",`mk_session=${sign(email)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400${process.env.NODE_ENV==="production"?"; Secure":""}`);
-  const data=user.orgId?s.orgs[user.orgId]:null,event={id:Date.now(),action:"Signed in",actor:user.name,time:"Just now"};if(data)data.audit.unshift(event);else s.globalAudit.unshift(event);write(s);res.json(view(s,email));
+  const data=user.orgId?s.orgs[user.orgId]:null,event={id:Date.now(),action:"Signed in",actor:user.name,time:new Date().toISOString()};if(data)data.audit.unshift(event);else s.globalAudit.unshift(event);write(s);res.json(view(s,email));
 });
 app.post("/api/logout",(_req,res)=>{res.setHeader("Set-Cookie","mk_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0");res.json({ok:true})});
 app.post("/api/onboarding",(req,res)=>{
@@ -228,7 +228,7 @@ app.post("/api/provision/retry",requireUser,async(req:any,res)=>{
   const orgId=user.role==="ADMIN"&&req.body.orgId?s.orgs[req.body.orgId]?req.body.orgId:null:user.orgId;if(!orgId)return res.status(404).json({error:"Business not found"});
   if(user.role==="OWNER"&&s.orgs[orgId].school.workspaceStatus==="SUSPENDED")return res.status(423).json({error:"This workspace is suspended. Contact Makarios support."});
   if(s.orgs[orgId].site)return res.status(409).json({error:"Makarios is setting up your site"});
-  const data=s.orgs[orgId],job=await developmentServices.provisioning.provision({organizationId:orgId,blueprintId:"school-gh"}),result=await developmentServices.provisioning.getStatus(job.jobId);data.provisioning={status:result.status.toUpperCase(),progress:100,message:"Your workspace is ready",jobId:job.jobId,provider:developmentServices.provisioning.mode};data.school.workspace="Ready";const event={id:Date.now(),action:"Development workspace setup completed",actor:user.name,time:"Just now"};data.audit.unshift(event);s.globalAudit.unshift({...event,school:data.school.name});write(s);res.json(view(s,req.email));
+  const data=s.orgs[orgId],job=await developmentServices.provisioning.provision({organizationId:orgId,blueprintId:"school-gh"}),result=await developmentServices.provisioning.getStatus(job.jobId);data.provisioning={status:result.status.toUpperCase(),progress:100,message:"Your workspace is ready",jobId:job.jobId,provider:developmentServices.provisioning.mode};data.school.workspace="Ready";const event={id:Date.now(),action:"Development workspace setup completed",actor:user.name,time:new Date().toISOString()};data.audit.unshift(event);s.globalAudit.unshift({...event,school:data.school.name});write(s);res.json(view(s,req.email));
 });
 const validPrice=(x:any)=>typeof x==="number"&&Number.isFinite(x)&&x>0&&x<=100000;
 app.post("/api/admin/config",requireUser,(req:any,res)=>{
@@ -335,11 +335,11 @@ app.post("/api/addons",requireUser,(req:any,res)=>{
   if(!addOn||!Number.isInteger(quantity)||quantity<0||quantity>addOn.max)return res.status(400).json({error:"Choose a valid add-on and amount"});
   if(quantity>0&&!addOn.plans.includes(org.school.planId))return res.status(400).json({error:"That add-on is not available on your plan"});
   org.addOns={...org.addOns,[id]:quantity};if(quantity===0&&org.addOnsDone)delete org.addOnsDone[id];
-  org.audit.unshift({id:Date.now(),action:`Add-on ${addOn.name} set to ${quantity}`,actor:user.name,time:"Just now"});write(s);res.json(view(s,req.email));
+  org.audit.unshift({id:Date.now(),action:`Add-on ${addOn.name} set to ${quantity}`,actor:user.name,time:new Date().toISOString()});write(s);res.json(view(s,req.email));
 });
 app.post("/api/support",requireUser,(req:any,res)=>{
   const s=read(),user=s.users[req.email];if(!user.orgId||!text(req.body.subject,5,200))return res.status(400).json({error:"Describe what you need help with"});
-  s.orgs[user.orgId].support.unshift({id:Date.now(),subject:req.body.subject.trim(),category:"General support",status:"Open",time:"Just now"});write(s);res.json(view(s,req.email));
+  s.orgs[user.orgId].support.unshift({id:Date.now(),subject:req.body.subject.trim(),category:"General support",status:"Open",time:new Date().toISOString()});write(s);res.json(view(s,req.email));
 });
 app.post("/api/school",requireUser,(req:any,res)=>{
   const s=read(),user=s.users[req.email];if(user.role!=="OWNER"||!user.orgId)return res.status(403).json({error:"Business owner access required"});
@@ -349,7 +349,7 @@ app.post("/api/school",requireUser,(req:any,res)=>{
 app.post("/api/domain",requireUser,async(req:any,res)=>{
   const s=read(),user=s.users[req.email];if(user.role!=="OWNER"||!user.orgId)return res.status(403).json({error:"Business owner access required"});
   const domain=String(req.body.domain||"").toLowerCase(),verification=await developmentServices.domain.verify(domain);if(!verification.verified)return res.status(400).json({error:"Enter a valid domain"});
-  s.orgs[user.orgId].school.domain=domain;s.orgs[user.orgId].audit.unshift({id:Date.now(),action:`Domain ${domain} submitted for verification`,actor:user.name,time:"Just now"});write(s);res.json(view(s,req.email));
+  s.orgs[user.orgId].school.domain=domain;s.orgs[user.orgId].audit.unshift({id:Date.now(),action:`Domain ${domain} submitted for verification`,actor:user.name,time:new Date().toISOString()});write(s);res.json(view(s,req.email));
 });
 // ---- Paystack billing for the portal's own subscriptions ----
 const billingOf=(org:any)=>(org.billing??={references:[]});
@@ -438,7 +438,7 @@ app.post("/api/subscription",requireUser,async(req:any,res)=>{
     try{await paystack("POST",req.body.status==="ACTIVE"?"/subscription/enable":"/subscription/disable",{code:billing.subscriptionCode,token:billing.emailToken})}
     catch(e:any){console.error("Paystack subscription change failed",e.message);return res.status(502).json({error:"We could not change the subscription with the payment provider. Please try again."})}
   }
-  org.school.subscriptionStatus=req.body.status;org.audit.unshift({id:Date.now(),action:req.body.status==="ACTIVE"?"Subscription resumed":"Subscription scheduled to end",actor:user.name,time:"Just now"});write(s);res.json(view(s,req.email));
+  org.school.subscriptionStatus=req.body.status;org.audit.unshift({id:Date.now(),action:req.body.status==="ACTIVE"?"Subscription resumed":"Subscription scheduled to end",actor:user.name,time:new Date().toISOString()});write(s);res.json(view(s,req.email));
 });
 app.post("/api/training",requireUser,(req:any,res)=>{
   const s=read(),user=s.users[req.email];if(!user.orgId)return res.status(403).json({error:"Business access required"});const item=s.orgs[user.orgId].training.find((x:any)=>x.id===req.body.id);if(!item)return res.status(404).json({error:"Training guide not found"});item.completed=true;write(s);res.json(view(s,req.email));
